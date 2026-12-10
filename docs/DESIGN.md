@@ -1,0 +1,169 @@
+# Theatre of War - China: design
+
+## Vision
+
+A turn-based strategy board game about China's wars, from the Warring States to the civil war. The game is in Chinese first (Traditional Chinese) and built so other languages can be added. Each era is its own game, chosen when a new game starts, all played on one engine.
+
+| Era | Factions | Status |
+|---|---|---|
+| 三國 | 魏 蜀 吳 | first to be built |
+| 戰國七雄 | 齊 楚 燕 韓 趙 魏 秦 | planned |
+| 明末清初 | 明 清 李自成 (大順) | planned |
+| 國共內戰 | 國民政府 共產黨 | planned |
+
+Eras do not link into a campaign; each is complete on its own.
+
+## Principles
+
+- **One engine, many scenarios.** The engine knows about spaces, units, movement, combat, production and turns. Everything specific to an era (map, factions, units, set-up, victory, special rules) is scenario data plus optional rule modules.
+- **Commands and events.** Kept from the original engine: every action is a JSON command, `apply(state, command)` returns the new state and events, dice come from a seed stored in the state. Save/load, undo, replay, computer players and later online play all follow from this.
+- **History, our own design.** Historical people, places and events are used freely. Art, portraits, character statistics and rules are this project's own; nothing is copied from other games.
+- **Playable on a phone.** Maps stay at a size that a person can read and tap on a small screen.
+
+## Language
+
+- All text on screen comes from locale files: `src/locales/zh-Hant.json` first; `zh-Hans` and `en` later.
+- Game data never holds display text, only IDs. Names are looked up by key: `place.nanyang` → 南陽, `unit.cavalry` → 騎兵, `faction.shu` → 蜀, `general.guanyu` → 關羽.
+- Numbers, dates and lists are formatted with `Intl` for the current locale.
+- The language is chosen in the Game menu and remembered; the default follows the browser, falling back to Traditional Chinese.
+- Fonts: a system Chinese font stack (PingFang TC, Microsoft JhengHei, Noto Sans TC). Layouts are checked with longer English text so a translation does not break them.
+
+## Map
+
+### Two levels
+
+- **Space:** the place pieces stand and fight over. For 三國 this is the 郡 (commandery). About 80–150 spaces per era.
+- **Region:** a group of spaces. For 三國 this is the 州. Holding every space of a region gives a bonus (extra income or recruits).
+- **縣 and other points** are not spaces. A space can hold special points: a walled city, a pass (關), a ford or a port. They change how fighting and movement work in that space.
+
+Names follow each era: 郡/州 under 三國, 郡 under 戰國, 府/省 for 明末清初, 縣/省 for 國共內戰. The engine sees only spaces and regions.
+
+### Terrain
+
+| Feature | Effect |
+|---|---|
+| Plain | normal |
+| Hills | movement cost +1, defender bonus |
+| Mountains | movement cost +2, cavalry and siege equipment slowed, strong defender bonus |
+| Marsh, jungle | movement cost +1, cavalry penalty |
+| River border | crossing ends land movement except at a ford or bridge; defender bonus against attacks across it |
+| Navigable river | warships and transports move along it |
+| Pass (關) | the only way through a mountain border; small garrisons defend very well |
+| Walled city | a siege: attackers need several rounds or siege equipment/cannon; defenders get a bonus |
+| Great Wall, Grand Canal | border and route features used by the eras that need them |
+| Road, railway | faster movement (railway only in 國共內戰) |
+
+### Map data
+
+- Terrain (relief, rivers, coast) comes from public data, as the current map builder already does with Natural Earth.
+- Historical borders: CHGIS (China Historical GIS, Harvard and Fudan) has the historical units, but its licence must be checked before use. If it cannot be used, spaces are drawn by hand over real terrain from published historical atlases.
+- `tools/build-map.mjs` becomes one builder per era, writing `src/scenarios/<era>/map.json`.
+
+## Engine changes
+
+| Now | Becomes |
+|---|---|
+| Fixed five powers, fixed turn order in `rules.ts` | factions and turn order from the scenario |
+| One unit table | unit table per scenario, from a shared list of unit abilities |
+| Territories and sea zones | spaces with terrain, regions, river and pass borders, special points |
+| Weapons development | era rule module: none for 三國 at first; 變法 for 戰國, etc. |
+| Capitals and IPC victory | victory conditions from the scenario |
+| Strings in the code | locale keys |
+
+New rule modules, switched on by the scenario: generals, sieges, river warfare, alliances, events, supply, guerrillas, roaming factions.
+
+## Turn
+
+Kept close to the current six steps, renamed for the setting:
+
+1. 徵兵 recruit (buy units)
+2. 進軍 attack move
+3. 交戰 battles
+4. 調動 non-combat move
+5. 部署 place new units
+6. 收稅 collect income
+
+Era modules may add a step, such as 外交 diplomacy for 戰國.
+
+## Units
+
+Each unit has: cost, attack, defence, movement, and abilities (first strike, cavalry charge, ignores terrain, siege, carries troops, and so on). Values are set per era and tuned with the balance tool.
+
+| Unit | 戰國 | 三國 | 明末清初 | 國共內戰 |
+|---|---|---|---|---|
+| 步兵 infantry | ✓ | ✓ | ✓ | ✓ |
+| 弓弩兵 archers/crossbows | ✓ | ✓ | ✓ | — |
+| 騎兵 cavalry | ✓ | ✓ | ✓ | few |
+| 戰車 chariots | ✓ | — | — | — |
+| 攻城器械 siege equipment | ✓ | ✓ | — | — |
+| 戰船 warships | river boats | 樓船, 艨艟, 走舸 | ✓ | gunboats |
+| 火槍隊 musketeers | — | — | ✓ | — |
+| 大炮 cannon/artillery | — | — | ✓ | ✓ |
+| 坦克 tanks | — | — | — | ✓ |
+| 飛機 aircraft | — | — | — | ✓ |
+
+## Generals (名將)
+
+Shared by all eras.
+
+- A general is a named historical figure, placed with an army. Each has a leadership value (bonus dice or rerolls for the army) and sometimes one trait: cavalry commander, naval commander, siege expert, defender, strategist.
+- A general can be killed or captured when their army loses; captured generals may defect.
+- Each era has its own list, and some appear or die on historical dates (optional rule).
+- Portraits, if any, are this project's own art.
+
+## First era: 三國
+
+### Setting
+
+Start in 209, just after 赤壁. 曹操's 魏 holds the north, 孫權's 吳 the lower 長江, 劉備's 蜀 has a foothold in 荊州 and must take 益州. A later start (219 or 220, three kingdoms established) can be a second set-up for the same map.
+
+### Map
+
+The Han 州: 司隸, 豫, 兗, 徐, 青, 冀, 幽, 并, 涼, 雍, 益, 荊, 揚, 交. Spaces are their 郡, about 100. Key features:
+
+- 長江 as the great divide: navigable, crossable only with boats or at a few fords.
+- Passes into 益州 (劍閣, 陽平關) and into 關中 (潼關, 函谷關).
+- Walled cities: 許昌, 洛陽, 鄴, 長安, 成都, 建業, 襄陽, 江陵, 合肥.
+- Minor powers that start neutral and can be attacked or won over: 劉璋 (益州), 張魯 (漢中), 馬超/韓遂 (涼州), 士燮 (交州), and the 南中 peoples.
+
+### Factions
+
+| Faction | Strengths | Weaknesses |
+|---|---|---|
+| 魏 | most land and income, strong cavalry, many generals | long borders on two fronts, weak navy |
+| 蜀 | strong generals, passes that protect 益州 | small income, must expand to survive |
+| 吳 | best navy, 長江 as a moat | poor at offensive land war in the north |
+
+### Rules specific to 三國
+
+- **River and naval war:** armies cross the 長江 only by boat or at a ford; naval battles decide who controls each stretch of river.
+- **Sieges:** a walled city takes several battle rounds or siege equipment.
+- **Fire attack (火攻):** a once-a-battle option for some generals, stronger in wind and against massed ships.
+- **Alliances:** any two factions may ally for a number of turns; breaking an alliance early costs income or generals' loyalty.
+- **Grain (糧草, optional):** an army far from friendly spaces loses strength.
+
+### Victory
+
+- **Unification:** hold the other two capitals.
+- **Time limit:** after a set number of turns, the faction with the most victory points (capitals, walled cities, complete 州) wins.
+
+## Computer player
+
+`src/ai/ai.ts` keeps its approach (score targets, quick dice simulations, defend the capital, march to the front), with scenario-aware parts: terrain and river costs, sieges, generals, alliances. Each era gets self-play and balance runs (`npm run selfplay`, `npm run balance`) before release.
+
+## Plan
+
+1. **Engine around scenarios and locales.** Move every string to `zh-Hant`/`en` locale files and every era-specific rule into scenario data, with the current game as the first scenario. No change to play; the existing tests must keep passing.
+2. **Spaces, regions and terrain.** Two-level map, terrain table, river and pass borders, special points, region bonuses; a map builder for China.
+3. **三國.** Map, factions, units, generals, sieges, river war, alliances, victory; computer player; balance. Then the inherited world-war scenario is removed. **First release.**
+4. **戰國七雄.** Seven factions, 合縱連橫 alliances, 變法 reforms, chariots.
+5. **明末清初.** Firearms, cannon, 八旗, a roaming rebel faction, historical events.
+6. **國共內戰.** Railways, supply, guerrillas, aircraft and tanks.
+7. English translation, Simplified Chinese, and later online play.
+
+## Open questions
+
+- Licence for CHGIS historical borders, or drawing by hand.
+- Exact number of spaces for 三國 once the map is drawn.
+- Which 三國 generals to include, and their values.
+- Whether minor powers are played by the computer or are neutral spaces only.

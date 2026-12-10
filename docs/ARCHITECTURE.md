@@ -2,6 +2,8 @@
 
 ## Starting point
 
+The game design is in [DESIGN.md](DESIGN.md).
+
 Theatre of War - China is built on the codebase of Theatre of War 1942. Until this game's own design is written, it still plays the inherited rules on the inherited world map.
 
 **Kept as the game's foundation:** the command model (`apply(state, command)` returning state plus events), seeded dice, save/load, undo and replay, the board, battle board and dice screens, the computer player's structure, the map builder, and the self-play and balance tools.

@@ -2,6 +2,8 @@
 
 A turn-based strategy board game for the browser, set in the war in China.
 
+See [docs/DESIGN.md](docs/DESIGN.md) for the game design: four eras (三國 first, then 戰國七雄, 明末清初 and 國共內戰), in Traditional Chinese first.
+
 This project starts from the engine of [Theatre of War 1942](https://github.com/yukialex/theatre-of-war). The engine, screens, computer player and tools carry over; the rules, map and set-up are still the ones inherited from that game and will be replaced with this game's own design. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for what is shared and what is to be replaced.
 
 ## Develop
