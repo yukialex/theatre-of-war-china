@@ -1,0 +1,39 @@
+# Theatre of War - China
+
+A turn-based strategy board game for the browser, set in the war in China.
+
+This project starts from the engine of [Theatre of War 1942](https://github.com/yukialex/theatre-of-war). The engine, screens, computer player and tools carry over; the rules, map and set-up are still the ones inherited from that game and will be replaced with this game's own design. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for what is shared and what is to be replaced.
+
+## Develop
+
+```bash
+npm install
+```
+
+```bash
+npm run dev
+```
+
+```bash
+npm test
+```
+
+```bash
+npm run map
+```
+
+```bash
+npm run selfplay
+```
+
+```bash
+npm run balance
+```
+
+`npm run map` rebuilds `src/data/map.json` from Natural Earth borders (via the `world-atlas` package). Territories, sea zones, canals and their owners are defined in `tools/build-map.mjs`; starting forces are in `src/engine/setup.ts`.
+
+`npm run selfplay` plays computer-only games and prints each power's production round by round; `SEEDS=1,2,3 ROUNDS=20` choose the games and their length. `npm run balance` compares the starting armies and plays a batch of computer games (`GAMES=20 ROUNDS=12`), reporting wins, each power's production by round and when capitals fall.
+
+## Deploy
+
+Pushing to `main` runs `.github/workflows/pages.yml`, which tests, builds and publishes the site to GitHub Pages. In the repository settings, Pages must be set to deploy from GitHub Actions.

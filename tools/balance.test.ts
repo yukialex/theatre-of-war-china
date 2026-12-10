@@ -1,0 +1,54 @@
+// Balance report: starting armies, then many computer-only games.
+// Run with: npm run balance   (GAMES=20 ROUNDS=12 to change the sample)
+import { test } from 'vitest';
+import { createGame, nationalProduction } from '../src/engine/setup';
+import { aiStep } from '../src/ai/ai';
+import { CAPITAL, TURN_ORDER, UNITS, SIDE } from '../src/engine/rules';
+import { landNeighbors } from '../src/engine/board';
+import type { Command, GameState, Power, UnitType } from '../src/engine/types';
+
+const value = (s: GameState, p: Power, f: (t: UnitType) => boolean = () => true) =>
+  s.units.filter(u => u.owner === p && f(u.type)).reduce((a, u) => a + UNITS[u.type].cost, 0);
+
+test('balance report', () => {
+  const s0 = createGame(1);
+  console.log('START  power  income  army  land  air  sea   capital-borders-enemy');
+  for (const p of TURN_ORDER) {
+    const cap = CAPITAL[p];
+    const enemyNext = [...landNeighbors(cap)].filter(t => s0.owner[t] && SIDE[s0.owner[t] as Power] !== SIDE[p]);
+    console.log(`START  ${p}     ${nationalProduction(s0, p)}      ${value(s0, p)}   ${value(s0, p, t => UNITS[t].domain === 'land')}   ${value(s0, p, t => UNITS[t].domain === 'air')}   ${value(s0, p, t => UNITS[t].domain === 'sea')}    ${enemyNext.join(',') || '-'}`);
+  }
+  const games = Number(process.env.GAMES ?? 20), rounds = Number(process.env.ROUNDS ?? 12);
+  const wins: Record<string, number> = { Allies: 0, Axis: 0, none: 0 };
+  const capFall: Record<string, number[]> = Object.fromEntries(Object.values(CAPITAL).map(c => [c, []]));
+  const axisShare: number[][] = [];
+  const perPower: Record<Power, number[][]> = { SU: [], GE: [], UK: [], JP: [], US: [] };
+  for (let g = 1; g <= games; g++) {
+    let s = createGame(1000 + g); let q: Command[] = [];
+    const start = { ...s.owner };
+    const fell: Record<string, number> = {};
+    const share: number[] = [];
+    let lastRound = 1;
+    while (!s.winner && s.round <= rounds) {
+      const r = aiStep(s, q); if (!r) break;
+      s = r.state; q = r.queue;
+      for (const c in capFall) if (fell[c] === undefined && s.owner[c] !== start[c]) fell[c] = s.round;
+      if (s.round !== lastRound) {
+        lastRound = s.round;
+        const ax = nationalProduction(s, 'GE') + nationalProduction(s, 'JP');
+        const all = TURN_ORDER.reduce((a, p) => a + nationalProduction(s, p), 0);
+        share.push(Math.round(ax / all * 100));
+        for (const p of TURN_ORDER) (perPower[p][s.round] ??= []).push(nationalProduction(s, p));
+      }
+    }
+    wins[s.winner?.side ?? 'none']++;
+    for (const c in fell) capFall[c].push(fell[c]);
+    axisShare.push(share);
+    console.log(`GAME ${g}: ${s.winner ? s.winner.side + ' in round ' + s.round : 'no winner'}; Axis share of production by round: ${share.join(' ')}; capitals lost: ${Object.entries(fell).map(([c, r]) => c + '@' + r).join(' ') || '-'}`);
+  }
+  const avg = (k: number) => Math.round(axisShare.filter(a => a[k] !== undefined).reduce((a, x) => a + x[k], 0) / Math.max(1, axisShare.filter(a => a[k] !== undefined).length));
+  console.log('SUMMARY wins', JSON.stringify(wins));
+  console.log('SUMMARY Axis share of production (start 43%) after rounds 1,3,6,9,12:', [0, 2, 5, 8, 11].map(avg).join('% '), '%');
+  for (const p of TURN_ORDER) console.log(`SUMMARY ${p} average production at rounds 2,4,6,8,10,12: ` + [2, 4, 6, 8, 10, 12].map(r => { const a = perPower[p][r] ?? []; return a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length) : '-'; }).join(' '));
+  console.log('SUMMARY first capital loss (rounds):', JSON.stringify(capFall));
+}, 3600000);

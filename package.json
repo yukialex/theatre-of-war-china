@@ -1,0 +1,34 @@
+{
+  "name": "theatre-of-war-china",
+  "version": "1.0.0",
+  "description": "Theatre of War - China: a turn-based strategy board game for the browser, set in the war in China.",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -p . && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "map": "node tools/build-map.mjs",
+    "selfplay": "SELFPLAY=1 vitest run selfplay",
+    "balance": "SELFPLAY=1 vitest run balance"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/yukialex/theatre-of-war-china.git"
+  },
+  "bugs": {
+    "url": "https://github.com/yukialex/theatre-of-war-china/issues"
+  },
+  "homepage": "https://github.com/yukialex/theatre-of-war-china#readme",
+  "devDependencies": {
+    "@turf/turf": "^7.5.1",
+    "d3-contour": "^4.0.3",
+    "d3-geo": "^3.1.2",
+    "topojson-client": "^3.1.0",
+    "typescript": "^5.9.3",
+    "vite": "^5.4.21",
+    "vitest": "^2.1.9",
+    "world-atlas": "^2.0.2"
+  },
+  "private": true,
+  "type": "module"
+}
