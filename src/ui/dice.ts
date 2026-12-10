@@ -1,4 +1,5 @@
 import type { DiceRoll } from '../engine/types';
+import { t, tm } from '../i18n/i18n';
 
 // pip positions in a 3x3 grid (1..9, row by row)
 const PIPS: Record<number, number[]> = { 1: [5], 2: [3, 7], 3: [3, 5, 7], 4: [1, 3, 7, 9], 5: [1, 3, 5, 7, 9], 6: [1, 3, 4, 6, 7, 9] };
@@ -17,14 +18,16 @@ export function dieHtml(value: number, opts: { hit?: boolean; side?: 'att' | 'de
   const cls = ['die', opts.side ?? 'att', opts.hit ? 'hit' : '', opts.animate ? 'roll' : ''].join(' ');
   const delay = opts.animate ? ` style="animation-delay:${opts.delay ?? 0}ms"` : '';
   const need = opts.need ? `<span class="need">≤${opts.need}</span>` : '';
-  return `<div class="${cls}"${delay} title="Rolled ${value}${opts.need ? `, needed ${opts.need} or less: ${opts.hit ? 'hit' : 'miss'}` : ''}">${face(value)}${need}</div>`;
+  const title = opts.need ? t(opts.hit ? 'dice.titleHit' : 'dice.titleMiss', { v: value, need: opts.need }) : t('dice.title', { v: value });
+  return `<div class="${cls}"${delay} title="${title}">${face(value)}${need}</div>`;
 }
 
 export function rollHtml(r: DiceRoll, animate: boolean): string {
   const hits = r.dice.filter(d => d.hit).length;
-  const scoring = r.label.startsWith('Bombing') || r.label === 'Weapons development' || r.label === 'Rocket';
-  const summary = r.label === 'Weapons development' ? `${hits} six${hits === 1 ? '' : 'es'}`
-    : r.label.startsWith('Bombing') ? `total ${r.dice.reduce((a, d) => a + d.value, 0)}` : `${hits} hit${hits === 1 ? '' : 's'}`;
-  return `<div><div class="lab">${r.label}: ${summary}</div><div class="dice">${r.dice.map((d, i) =>
+  const mode = r.mode ?? 'hits';
+  const scoring = mode !== 'hits';
+  const summary = mode === 'sixes' ? t('dice.sixes', { n: hits })
+    : mode === 'total' ? t('dice.total', { n: r.dice.reduce((a, d) => a + d.value, 0) }) : t('dice.hits', { n: hits });
+  return `<div><div class="lab">${t('dice.summary', { label: tm(r.label), summary })}</div><div class="dice">${r.dice.map((d, i) =>
     dieHtml(d.value, { hit: d.hit && !scoring, side: r.who === 'attacker' ? 'att' : 'def', need: scoring ? undefined : d.need, animate, delay: i * 60 })).join('')}</div></div>`;
 }

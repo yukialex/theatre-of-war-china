@@ -1,5 +1,6 @@
-import raw from '../data/map.json';
+// The active scenario's map as a graph. setMap() is called by useScenario().
 import type { Power } from './types';
+import { m, type Msg } from '../i18n/i18n';
 
 export interface MapTerritory { id: string; name: string; owner: Power | null; ipc: number; ic: boolean; island: boolean; d: string; x: number; y: number }
 export interface MapZone { id: string; name: string; d: string; x: number; y: number }
@@ -8,19 +9,32 @@ export interface MapData {
   w: number; h: number; territories: MapTerritory[]; zones: MapZone[]; neutral: string; graticule: string;
   landLinks: [string, string][]; seaLand: [string, string][]; seaSea: [string, string][]; canals: Canal[];
 }
-export const MAP = raw as unknown as MapData;
 
-export const TERRITORY: Record<string, MapTerritory> = Object.fromEntries(MAP.territories.map(t => [t.id, t]));
-export const ZONE: Record<string, MapZone> = Object.fromEntries(MAP.zones.map(z => [z.id, z]));
+export let MAP: MapData;
+export let TERRITORY: Record<string, MapTerritory>;
+export let ZONE: Record<string, MapZone>;
+let landAdj: Record<string, Set<string>>, seaAdj: Record<string, Set<string>>, coast: Record<string, Set<string>>;
+
+const add = (g: Record<string, Set<string>>, a: string, b: string) => { (g[a] ??= new Set()).add(b); (g[b] ??= new Set()).add(a); };
+export function setMap(map: MapData) {
+  MAP = map;
+  TERRITORY = Object.fromEntries(map.territories.map(t => [t.id, t]));
+  ZONE = Object.fromEntries(map.zones.map(z => [z.id, z]));
+  landAdj = {}; seaAdj = {}; coast = {};
+  for (const [a, b] of map.landLinks) add(landAdj, a, b);
+  for (const [a, b] of map.seaSea) add(seaAdj, a, b);
+  for (const [z, t] of map.seaLand) add(coast, z, t);
+}
+
 export const isZone = (id: string) => id in ZONE;
 export const isTerritory = (id: string) => id in TERRITORY;
+/** the map file's own name of a space; screens show placeMsg(id), translated, instead */
 export const spaceName = (id: string) => (TERRITORY[id] ?? ZONE[id])?.name ?? id;
+/** a space's name as a message: key 'place.<id>', falling back to the map file's name */
+export const placeMsg = (id: string): Msg => m('place.' + id, { fallback: spaceName(id) });
+/** a canal's name as a message: key 'canal.<id>', falling back to the map file's name */
+export const canalMsg = (c: Canal): Msg => m('canal.' + c.id, { fallback: c.name });
 
-const add = (m: Record<string, Set<string>>, a: string, b: string) => { (m[a] ??= new Set()).add(b); (m[b] ??= new Set()).add(a); };
-const landAdj: Record<string, Set<string>> = {}, seaAdj: Record<string, Set<string>> = {}, coast: Record<string, Set<string>> = {};
-for (const [a, b] of MAP.landLinks) add(landAdj, a, b);
-for (const [a, b] of MAP.seaSea) add(seaAdj, a, b);
-for (const [z, t] of MAP.seaLand) add(coast, z, t);
 const none = new Set<string>();
 /** land territories sharing a border */
 export const landNeighbors = (id: string) => landAdj[id] ?? none;

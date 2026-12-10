@@ -1,17 +1,17 @@
-export type Power = 'SU' | 'GE' | 'UK' | 'JP' | 'US';
-export type Side = 'Allies' | 'Axis';
-export type UnitType = 'inf' | 'arm' | 'ftr' | 'bmb' | 'aa' | 'bb' | 'cv' | 'tr' | 'sub';
-export type Buyable = UnitType | 'ic';
-export type Tech = 'jets' | 'rockets' | 'superSubs' | 'longRange' | 'industrial' | 'heavyBombers';
+import type { Msg } from '../i18n/i18n';
+export type { Msg };
+
+// Factions, sides, unit types and weapons are ids defined by each scenario (src/scenarios/<id>).
+export type Power = string;
+export type Side = string;
+export type UnitType = string;
+/** a unit type, or 'ic' for an industrial complex */
+export type Buyable = string;
+export type Tech = string;
 export type Phase = 'research' | 'purchase' | 'combatMove' | 'combat' | 'nonCombatMove' | 'place' | 'gameOver';
 
-export interface Options {
-  totalVictory: boolean;      // Axis also need their own capitals held
-  noNewComplexes: boolean;
-  restrictedAttack: boolean;  // USSR may not attack in round 1
-  axisTechStart: boolean;     // Germany starts with jets, Japan with super subs
-  navalPlacementEnemyZones: boolean;
-}
+/** optional rules chosen at the start, by id (see the scenario's optionalRules) */
+export type Options = Record<string, boolean>;
 
 export interface Unit {
   id: number;
@@ -32,12 +32,14 @@ export interface Unit {
 }
 
 export type Decision =
-  | { kind: 'casualties'; battle: number; by: Power; count: number; eligible: number[]; note: string }
-  | { kind: 'aaCasualties'; battle: number; by: Power; count: number; eligible: number[]; note: string }
+  | { kind: 'casualties'; battle: number; by: Power; count: number; eligible: number[]; note: Msg }
+  | { kind: 'aaCasualties'; battle: number; by: Power; count: number; eligible: number[]; note: Msg }
   | { kind: 'retreat'; battle: number; by: Power; options: string[] }
   | { kind: 'subWithdraw'; battle: number; by: Power; side: 'attacker' | 'defender'; subs: number[]; options: string[] };
 
-export interface DiceRoll { who: 'attacker' | 'defender'; label: string; dice: { unit: number; type: UnitType; value: number; need: number; hit: boolean }[] }
+/** how a roll is summed up: hits on or under the number needed, sixes for research, or the total for damage */
+export type RollMode = 'hits' | 'sixes' | 'total';
+export interface DiceRoll { who: 'attacker' | 'defender'; label: Msg; mode?: RollMode; dice: { unit: number; type: UnitType; value: number; need: number; hit: boolean }[] }
 
 export interface Battle {
   id: number;
@@ -53,10 +55,12 @@ export interface Battle {
   dependsOn?: number;         // land battle waiting for a sea battle (amphibious assault)
 }
 
-export interface LogEntry { round: number; power: Power; text: string }
+export interface LogEntry { round: number; power: Power; msg: Msg }
 
 export interface GameState {
   version: 1;
+  /** the scenario (era) this game is played in */
+  scenario: string;
   rng: number;
   options: Options;
   round: number;
@@ -79,7 +83,7 @@ export interface GameState {
   nextBattleId: number;
   decision: Decision | null;
   log: LogEntry[];
-  winner: { side: Side; reason: string } | null;
+  winner: { side: Side; reason: Msg } | null;
   startIncome: Record<Power, number>;
   /** tests only: dice values to use before the seeded generator */
   testDice?: number[];
@@ -101,10 +105,10 @@ export type Command =
 
 export interface GameEvent {
   kind: 'log' | 'dice' | 'capture' | 'destroyed' | 'phase' | 'battle' | 'tech' | 'income' | 'victory';
-  text: string;
+  msg: Msg;
   roll?: DiceRoll;
   battle?: number;
   space?: string;
 }
 
-export interface Result { ok: boolean; error?: string; state: GameState; events: GameEvent[] }
+export interface Result { ok: boolean; error?: Msg; state: GameState; events: GameEvent[] }

@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { dieHtml, rollHtml } from '../src/ui/dice';
+import { m, setLang } from '../src/i18n/i18n';
+import '../src/locales';
+
+setLang('en');
 
 const pips = (html: string) => (html.match(/<i /g) ?? []).length;
 
@@ -12,7 +16,7 @@ describe('dice on screen', () => {
     }
   });
   it('a roll marks hits only on dice at or under the number needed', () => {
-    const html = rollHtml({ who: 'attacker', label: 'Attacker fires', dice: [
+    const html = rollHtml({ who: 'attacker', label: m('dice.attackerFires'), dice: [
       { unit: 1, type: 'ftr', value: 6, need: 3, hit: false },
       { unit: 2, type: 'ftr', value: 2, need: 3, hit: true },
     ] }, false);

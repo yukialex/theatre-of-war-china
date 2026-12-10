@@ -1,10 +1,11 @@
 import type { Battle, Buyable, Command, Decision, DiceRoll, GameEvent, GameState, Power, Result, Unit, UnitType } from './types';
 import {
-  TURN_ORDER, SIDE, CAPITAL, POWER_NAME, UNITS, RESEARCH_DIE_COST, NEUTRAL_PENALTY, AXIS_ECONOMIC_TARGET, TECH_TABLE, TECH_NAME,
-  LOSS_ORDER, cost, attackValue, defenseValue, moveValue, isLand, isAir, isSea, cargoFits,
+  SCN, TURN_ORDER, SIDE, CAPITAL, UNITS, RESEARCH_DIE_COST, NEUTRAL_PENALTY, TECH_TABLE,
+  LOSS_ORDER, cost, attackValue, defenseValue, moveValue, isLand, isAir, isSea, cargoFits, useScenario,
 } from './rules';
-import { TERRITORY, isZone, isTerritory, landNeighbors, seaNeighbors, coastOf, allNeighbors, canalBetween, spaceName } from './board';
+import { TERRITORY, isZone, isTerritory, landNeighbors, seaNeighbors, coastOf, allNeighbors, canalBetween, placeMsg, canalMsg } from './board';
 import { nationalProduction } from './setup';
+import { m, type Msg, type Param } from '../i18n/i18n';
 
 // ---------- small helpers ----------
 export const currentPower = (s: GameState): Power => TURN_ORDER[s.turn];
@@ -18,7 +19,14 @@ export const friendlyTerritory = (s: GameState, t: string, p: Power) => isTerrit
 /** sea zone with no enemy units */
 export const friendlyZone = (s: GameState, z: string, p: Power) => isZone(z) && enemiesAt(s, z, p).length === 0;
 const cargoOf = (s: GameState, tr: Unit) => s.units.filter(u => u.onTransport === tr.id);
-const name = spaceName;
+
+// names as messages, translated on screen
+const name = placeMsg;
+export const factionMsg = (p: Power): Msg => m('faction.' + p);
+export const unitMsg = (t: UnitType): Msg => m('unit.' + t);
+export const techMsg = (t: string): Msg => m('tech.' + t);
+export const moneyMsg = (n: number): Msg => m('money', { n });
+const P = factionMsg, U = unitMsg, $ = moneyMsg;
 
 function roll(s: GameState): number {
   if (s.testDice?.length) return s.testDice.shift()!;
@@ -29,34 +37,38 @@ function roll(s: GameState): number {
   return 1 + Math.floor((((t ^ (t >>> 14)) >>> 0) / 4294967296) * 6);
 }
 
-class RuleError extends Error {}
-const fail = (msg: string): never => { throw new RuleError(msg); };
+class RuleError extends Error { constructor(public msg: Msg) { super(msg.k); } }
+/** refuse a command; the reason is a message key under 'err.' */
+const fail = (k: string, p?: Record<string, Param>): never => { throw new RuleError(m('err.' + k, p)); };
 
 interface Ctx { s: GameState; ev: GameEvent[] }
-function log(c: Ctx, text: string, kind: GameEvent['kind'] = 'log', extra: Partial<GameEvent> = {}) {
-  c.s.log.push({ round: c.s.round, power: currentPower(c.s), text });
-  c.ev.push({ kind, text, ...extra });
+/** a line in the war diary; the text is a message key under 'log.' */
+function log(c: Ctx, k: string, p?: Record<string, Param>, kind: GameEvent['kind'] = 'log', extra: Partial<GameEvent> = {}) {
+  const msg = m('log.' + k, p);
+  c.s.log.push({ round: c.s.round, power: currentPower(c.s), msg });
+  c.ev.push({ kind, msg, ...extra });
 }
 
 // ---------- public entry ----------
 export function apply(state: GameState, cmd: Command): Result {
+  if (SCN.id !== state.scenario) useScenario(state.scenario);
   const c: Ctx = { s: structuredClone(state), ev: [] };
   try {
-    if (c.s.winner && cmd.t !== 'endPhase') fail('The war is over.');
-    if (c.s.decision && !['casualties', 'retreat', 'subWithdraw'].includes(cmd.t)) fail('A battle decision is waiting: ' + describeDecision(c.s.decision));
+    if (c.s.winner && cmd.t !== 'endPhase') fail('warOver');
+    if (c.s.decision && !['casualties', 'retreat', 'subWithdraw'].includes(cmd.t)) fail('decisionWaiting', { what: describeDecision(c.s.decision) });
     run(c, cmd);
     return { ok: true, state: c.s, events: c.ev };
   } catch (e) {
-    if (e instanceof RuleError) return { ok: false, error: e.message, state, events: [] };
+    if (e instanceof RuleError) return { ok: false, error: e.msg, state, events: [] };
     throw e;
   }
 }
 
-export function describeDecision(d: Decision): string {
+export function describeDecision(d: Decision): Msg {
   switch (d.kind) {
-    case 'casualties': case 'aaCasualties': return `${POWER_NAME[d.by]} chooses ${d.count} casualt${d.count > 1 ? 'ies' : 'y'}`;
-    case 'retreat': return `${POWER_NAME[d.by]} decides whether to retreat`;
-    case 'subWithdraw': return `${POWER_NAME[d.by]} decides whether submarines withdraw`;
+    case 'casualties': case 'aaCasualties': return m('decision.casualties', { who: P(d.by), n: d.count });
+    case 'retreat': return m('decision.retreat', { who: P(d.by) });
+    case 'subWithdraw': return m('decision.subWithdraw', { who: P(d.by) });
   }
 }
 
@@ -81,35 +93,36 @@ function run(c: Ctx, cmd: Command) {
 // ---------- phase 1: weapons development and purchase ----------
 function research(c: Ctx, p: Power, dice: number) {
   const s = c.s;
-  if (s.phase !== 'research') fail('Weapons development happens before buying units.');
-  if (s.researchDone) fail('You have already rolled for weapons this turn.');
-  if (!Number.isInteger(dice) || dice < 1) fail('Buy at least one research die.');
-  if (dice * RESEARCH_DIE_COST > s.ipc[p]) fail(`${dice} dice cost ${dice * RESEARCH_DIE_COST} IPCs; you have ${s.ipc[p]}.`);
+  if (s.phase !== 'research') fail('researchPhase');
+  if (s.researchDone) fail('researchDone');
+  if (!Number.isInteger(dice) || dice < 1) fail('researchNone');
+  if (dice * RESEARCH_DIE_COST > s.ipc[p]) fail('researchCost', { n: dice, cost: $(dice * RESEARCH_DIE_COST), have: $(s.ipc[p]) });
   s.ipc[p] -= dice * RESEARCH_DIE_COST;
   s.researchDone = true;
-  const dr: DiceRoll = { who: 'attacker', label: 'Weapons development', dice: [] };
+  const dr: DiceRoll = { who: 'attacker', label: m('dice.research'), mode: 'sixes', dice: [] };
   let sixes = 0;
   for (let k = 0; k < dice; k++) { const v = roll(s); dr.dice.push({ unit: 0, type: 'inf', value: v, need: 6, hit: v === 6 }); if (v === 6) sixes++; }
-  c.ev.push({ kind: 'dice', text: `${POWER_NAME[p]} rolls ${dice} research ${dice > 1 ? 'dice' : 'die'}`, roll: dr });
-  if (!sixes) { log(c, `${POWER_NAME[p]} spends ${dice * RESEARCH_DIE_COST} IPCs on research: no breakthrough.`); return; }
+  c.ev.push({ kind: 'dice', msg: m('ev.researchRoll', { who: P(p), n: dice }), roll: dr });
+  if (!sixes) { log(c, 'researchFail', { who: P(p), cost: $(dice * RESEARCH_DIE_COST) }); return; }
   for (let k = 0; k < sixes; k++) {
     if (s.tech[p].length === TECH_TABLE.length) break;
     let t; do { t = TECH_TABLE[roll(s) - 1]; } while (s.tech[p].includes(t));
     s.tech[p].push(t);
-    log(c, `${POWER_NAME[p]} develops ${TECH_NAME[t]}!`, 'tech');
+    log(c, 'tech', { who: P(p), tech: techMsg(t) }, 'tech');
   }
 }
 
 function buy(c: Ctx, p: Power, type: Buyable, count: number) {
   const s = c.s;
   if (s.phase === 'research') s.phase = 'purchase';
-  if (s.phase !== 'purchase') fail('Units are bought at the start of your turn.');
-  if (s.owner[CAPITAL[p]] !== p) fail('Your capital is in enemy hands: you cannot buy units until it is liberated.');
-  if (type === 'ic' && s.options.noNewComplexes) fail('The "no new complexes" option is on.');
+  if (s.phase !== 'purchase') fail('buyPhase');
+  if (s.owner[CAPITAL[p]] !== p) fail('buyCapitalLost');
+  if (type === 'ic' && s.options.noNewComplexes) fail('buyNoComplexes');
+  if (type !== 'ic' && !UNITS[type]) fail('unknownUnit');
   const have = s.purchases[type] ?? 0;
-  if (have + count < 0) fail('Nothing to remove.');
+  if (have + count < 0) fail('buyNothing');
   const price = cost(type, s.tech[p]) * count;
-  if (price > s.ipc[p]) fail(`That costs ${price} IPCs; you have ${s.ipc[p]}.`);
+  if (price > s.ipc[p]) fail('buyCost', { cost: $(price), have: $(s.ipc[p]) });
   s.ipc[p] -= price;
   s.purchases[type] = have + count;
 }
@@ -123,7 +136,7 @@ function payNeutral(c: Ctx, p: Power, t: string) {
   s.violated[t] = true;
   const pay = Math.min(NEUTRAL_PENALTY, s.ipc[p]);
   s.ipc[p] -= pay;
-  log(c, `${POWER_NAME[p]} violates the neutrality of ${name(t)} and pays ${pay} IPCs.`);
+  log(c, 'neutral', { who: P(p), where: name(t), cost: $(pay) });
 }
 
 function canalOpen(s: GameState, a: string, b: string, p: Power) {
@@ -156,22 +169,22 @@ function carrierRoom(s: GameState, z: string, p: Power): number {
 function move(c: Ctx, p: Power, ids: number[], path: string[], sbr: boolean) {
   const s = c.s;
   const combat = s.phase === 'combatMove';
-  if (!combat && s.phase !== 'nonCombatMove') fail('You can only move units in a movement phase.');
-  if (!ids.length || !path.length) fail('Choose units and a destination.');
-  const us = ids.map(id => unitById(s, id) ?? fail('Unknown unit.'));
+  if (!combat && s.phase !== 'nonCombatMove') fail('movePhase');
+  if (!ids.length || !path.length) fail('moveChoose');
+  const us = ids.map(id => unitById(s, id) ?? fail('unknownUnit'));
   const start = us[0].at;
   for (const u of us) {
-    if (u.owner !== p) fail('You can only move your own units.');
-    if (u.at !== start) fail('Units moved together must start in the same space.');
-    if (u.onTransport) fail('Units aboard a transport move with it; use unload to land them.');
-    if (u.pendingLanding) fail('These units are waiting to land.');
+    if (u.owner !== p) fail('moveOwn');
+    if (u.at !== start) fail('moveSameSpace');
+    if (u.onTransport) fail('moveAboard');
+    if (u.pendingLanding) fail('moveWaitingToLand');
   }
   const domains = new Set(us.map(u => UNITS[u.type].domain));
-  if (domains.size > 1) fail('Move land, sea and air units separately.');
+  if (domains.size > 1) fail('moveMixed');
   const dom = [...domains][0];
   const dest = path[path.length - 1];
-  if (combat && s.options.restrictedAttack && p === 'SU' && s.round === 1 && (enemyOrNeutral(s, dest, p) || enemiesAt(s, dest, p).length))
-    fail('Optional rule: the Soviet Union may not attack in the first round.');
+  if (combat && s.options.restrictedAttack && p === SCN.restrictedAttacker && s.round === 1 && (enemyOrNeutral(s, dest, p) || enemiesAt(s, dest, p).length))
+    fail('restrictedAttack', { who: P(p) });
   if (dom === 'land') moveLand(c, p, us, start, path, combat);
   else if (dom === 'sea') moveSea(c, p, us, start, path, combat);
   else moveAir(c, p, us, start, path, combat, sbr);
@@ -180,30 +193,30 @@ function move(c: Ctx, p: Power, ids: number[], path: string[], sbr: boolean) {
 function moveLand(c: Ctx, p: Power, us: Unit[], start: string, path: string[], combat: boolean) {
   const s = c.s;
   let prev = start;
-  for (const t of path) { if (!landNeighbors(prev).has(t)) fail(`${name(prev)} does not border ${name(t)} by land.`); prev = t; }
+  for (const t of path) { if (!landNeighbors(prev).has(t)) fail('notLandBorder', { a: name(prev), b: name(t) }); prev = t; }
   for (const u of us) {
-    if (u.cargoDone) fail('Units that boarded or landed from a transport cannot move again this turn.');
-    if (!combat && u.phaseMoved === 'combat') fail('Units that moved in combat movement cannot move again.');
-    if (moveValue(u.type, s.tech[p]) - u.moved < path.length) fail(`${UNITS[u.type].name} cannot move that far.`);
-    if (u.type === 'aa' && combat) fail('Antiaircraft guns cannot move into combat.');
+    if (u.cargoDone) fail('cargoMoved');
+    if (!combat && u.phaseMoved === 'combat') fail('movedInCombat');
+    if (moveValue(u.type, s.tech[p]) - u.moved < path.length) fail('tooFar', { unit: U(u.type) });
+    if (u.type === 'aa' && combat) fail('aaNoCombat');
   }
   if (combat) {
     const dest = path[path.length - 1];
-    if (!enemyOrNeutral(s, dest, p) && !enemiesAt(s, dest, p).length) fail('In combat movement, land units must move into an enemy or neutral territory. Move into friendly territory in non-combat movement.');
+    if (!enemyOrNeutral(s, dest, p) && !enemiesAt(s, dest, p).length) fail('combatLand');
     if (path.length === 2) {
       const mid = path[0];
-      if (isNeutral(s, mid)) fail('Tanks cannot blitz through a neutral territory.');
-      if (enemiesAt(s, mid, p).length) fail(`${name(mid)} is occupied by the enemy: the tanks must stop there.`);
+      if (isNeutral(s, mid)) fail('blitzNeutral');
+      if (enemiesAt(s, mid, p).length) fail('blitzStop', { where: name(mid) });
       if (!friendlyTerritory(s, mid, p)) {
-        if (us.some(u => u.type !== 'arm')) fail('Only armor can blitz.');
+        if (us.some(u => u.type !== 'arm')) fail('blitzArmor');
         capture(c, p, mid, 'blitz');
       }
     }
     if (isNeutral(s, dest)) { payNeutral(c, p, dest); capture(c, p, dest, 'neutral'); }
   } else {
     for (const t of path) {
-      if (!friendlyTerritory(s, t, p)) fail(`${name(t)} is not friendly: non-combat moves stay in friendly territory.`);
-      if (enemiesAt(s, t, p).length) fail(`${name(t)} holds enemy units.`);
+      if (!friendlyTerritory(s, t, p)) fail('notFriendly', { where: name(t) });
+      if (enemiesAt(s, t, p).length) fail('holdsEnemy', { where: name(t) });
     }
   }
   const from = path.length > 1 ? path[path.length - 2] : start;
@@ -214,18 +227,20 @@ function moveSea(c: Ctx, p: Power, us: Unit[], start: string, path: string[], co
   const s = c.s;
   let prev = start;
   for (const z of path) {
-    if (!isZone(z)) fail('Ships stay at sea.');
-    if (!seaNeighbors(prev).has(z) && !(canalBetween(prev, z) && canalOpen(s, prev, z, p)))
-      fail(canalBetween(prev, z) ? `Your alliance must control both ends of the ${canalBetween(prev, z)!.name} at the start of your turn.` : `${name(prev)} does not border ${name(z)}.`);
+    if (!isZone(z)) fail('shipsAtSea');
+    if (!seaNeighbors(prev).has(z) && !(canalBetween(prev, z) && canalOpen(s, prev, z, p))) {
+      const canal = canalBetween(prev, z);
+      if (canal) fail('canalClosed', { canal: canalMsg(canal) }); else fail('notBorder', { a: name(prev), b: name(z) });
+    }
     prev = z;
   }
-  for (const z of path.slice(0, -1)) if (enemiesAt(s, z, p).length) fail(`Enemy ships in ${name(z)} block the way.`);
+  for (const z of path.slice(0, -1)) if (enemiesAt(s, z, p).length) fail('seaBlocked', { where: name(z) });
   const dest = path[path.length - 1];
-  if (!combat && enemiesAt(s, dest, p).length) fail('Non-combat moves cannot enter a sea zone with enemy units.');
+  if (!combat && enemiesAt(s, dest, p).length) fail('seaNonCombatEnemy');
   for (const u of us) {
-    if (u.done) fail('This transport has unloaded: its move is over.');
-    if (!combat && u.phaseMoved === 'combat') fail('Ships that moved in combat movement cannot move again.');
-    if (moveValue(u.type, s.tech[p]) - u.moved < path.length) fail(`${UNITS[u.type].name} cannot move that far.`);
+    if (u.done) fail('transportDone');
+    if (!combat && u.phaseMoved === 'combat') fail('shipsMovedInCombat');
+    if (moveValue(u.type, s.tech[p]) - u.moved < path.length) fail('tooFar', { unit: U(u.type) });
   }
   const from = path.length > 1 ? path[path.length - 2] : start;
   for (const u of us) {
@@ -240,29 +255,29 @@ function moveSea(c: Ctx, p: Power, us: Unit[], start: string, path: string[], co
 function moveAir(c: Ctx, p: Power, us: Unit[], start: string, path: string[], combat: boolean, sbr: boolean) {
   const s = c.s;
   let prev = start;
-  for (const x of path) { if (!allNeighbors(prev).includes(x)) fail(`${name(prev)} is not next to ${name(x)}.`); prev = x; }
+  for (const x of path) { if (!allNeighbors(prev).includes(x)) fail('notNext', { a: name(prev), b: name(x) }); prev = x; }
   const dest = path[path.length - 1];
-  for (const u of us) if (moveValue(u.type, s.tech[p]) - u.moved < path.length) fail(`${UNITS[u.type].name} does not have the range.`);
-  if (sbr && us.some(u => u.type !== 'bmb')) fail('Only bombers make strategic bombing raids.');
+  for (const u of us) if (moveValue(u.type, s.tech[p]) - u.moved < path.length) fail('noRange', { unit: U(u.type) });
+  if (sbr && us.some(u => u.type !== 'bmb')) fail('sbrBombers');
   if (combat) {
-    if (isNeutral(s, dest)) fail('Air units cannot attack a neutral territory.');
+    if (isNeutral(s, dest)) fail('airNeutral');
     const target = sbr ? (enemyOrNeutral(s, dest, p) && s.ic[dest]) : enemiesAt(s, dest, p).length > 0;
-    if (!target) fail(sbr ? 'Strategic bombing needs an enemy territory with an industrial complex.' : 'Air units must attack a space with enemy units in combat movement.');
+    if (!target) fail(sbr ? 'sbrTarget' : 'airTarget');
     for (const u of us) {
       const left = moveValue(u.type, s.tech[p]) - u.moved - path.length;
       if (!distanceWithin(dest, landingSpots(s, p, u.type === 'ftr'), left))
-        fail(`No friendly landing place within range of ${name(dest)} for the ${UNITS[u.type].name.toLowerCase()}: no kamikaze attacks.`);
+        fail('kamikaze', { where: name(dest), unit: U(u.type) });
     }
     for (const x of path.slice(0, -1)) {
       if (isNeutral(s, x)) payNeutral(c, p, x);
       const aa = s.units.find(u => u.at === x && u.type === 'aa' && sideOf(u.owner) !== sideOf(p));
-      if (aa) aaFire(c, p, us.filter(u => s.units.includes(u)), `AA fire over ${name(x)}`, null);
+      if (aa) aaFire(c, p, us.filter(u => s.units.includes(u)), m('dice.aaOver', { where: name(x) }), null);
     }
   } else {
-    if (path.some(x => isNeutral(s, x) && !s.violated[x])) fail('Air units cannot fly over neutral territory in non-combat movement.');
+    if (path.some(x => isNeutral(s, x) && !s.violated[x])) fail('airNeutralFly');
     const ok = friendlyTerritory(s, dest, p) ? !s.capturedThisTurn.includes(dest)
       : isZone(dest) && us.every(u => u.type === 'ftr') && carrierRoom(s, dest, p) >= us.length;
-    if (!ok) fail(s.capturedThisTurn.includes(dest) ? 'Air units cannot land in a territory captured this turn.' : 'Air units must land in a friendly territory, or (fighters) on a friendly carrier with room.');
+    if (!ok) fail(s.capturedThisTurn.includes(dest) ? 'airCaptured' : 'airLand');
   }
   const from = path.length > 1 ? path[path.length - 2] : start;
   for (const u of us) {
@@ -273,57 +288,57 @@ function moveAir(c: Ctx, p: Power, us: Unit[], start: string, path: string[], co
   }
 }
 
-function aaFire(c: Ctx, p: Power, planes: Unit[], label: string, battle: number | null) {
+function aaFire(c: Ctx, p: Power, planes: Unit[], label: Msg, battle: number | null) {
   const s = c.s;
   const dr: DiceRoll = { who: 'defender', label, dice: [] };
   let hits = 0;
   for (const pl of planes) { const v = roll(s); dr.dice.push({ unit: pl.id, type: 'aa', value: v, need: 1, hit: v === 1 }); if (v === 1) hits++; }
-  c.ev.push({ kind: 'dice', text: label, roll: dr, battle: battle ?? undefined });
+  c.ev.push({ kind: 'dice', msg: label, roll: dr, battle: battle ?? undefined });
   if (!hits) return 0;
   if (battle === null || hits >= planes.length || new Set(planes.map(u => u.type)).size === 1) {
-    for (const pl of pickLosses(planes, hits)) destroy(c, pl, 'shot down by AA');
+    for (const pl of pickLosses(planes, hits)) destroy(c, pl, 'shotDown');
   } else {
-    s.decision = { kind: 'aaCasualties', battle, by: p, count: hits, eligible: planes.map(u => u.id), note: `AA guns shot down ${hits} plane${hits > 1 ? 's' : ''}. Choose which.` };
+    s.decision = { kind: 'aaCasualties', battle, by: p, count: hits, eligible: planes.map(u => u.id), note: m('note.aa', { n: hits }) };
   }
   return hits;
 }
 
 function load(c: Ctx, p: Power, ids: number[], trId: number) {
   const s = c.s;
-  if (s.phase !== 'combatMove' && s.phase !== 'nonCombatMove') fail('Load transports during a movement phase.');
+  if (s.phase !== 'combatMove' && s.phase !== 'nonCombatMove') fail('loadPhase');
   const tr = unitById(s, trId);
-  if (!tr || tr.type !== 'tr') fail('Choose a transport.');
-  if (sideOf(tr!.owner) !== sideOf(p)) fail('You can only board your own or an ally\'s transport.');
-  if (tr!.owner === p && tr!.done) fail('This transport has unloaded: its move is over.');
-  const us = ids.map(id => unitById(s, id) ?? fail('Unknown unit.'));
+  if (!tr || tr.type !== 'tr') fail('loadChoose');
+  if (sideOf(tr!.owner) !== sideOf(p)) fail('loadAlly');
+  if (tr!.owner === p && tr!.done) fail('transportDone');
+  const us = ids.map(id => unitById(s, id) ?? fail('unknownUnit'));
   for (const u of us) {
-    if (u.owner !== p) fail('You can only load your own units.');
-    if (!isLand(u.type)) fail('Transports carry only land units.');
-    if (!isTerritory(u.at) || !coastOf(u.at).has(tr!.at)) fail(`${name(u.at)} is not on the coast of ${name(tr!.at)}.`);
-    if (u.moved > 0 || u.cargoDone) fail('A unit that has moved cannot board: boarding is its whole move.');
-    if (enemiesAt(s, tr!.at, p).length) fail('The transport is in a contested sea zone.');
+    if (u.owner !== p) fail('loadOwn');
+    if (!isLand(u.type)) fail('loadLandOnly');
+    if (!isTerritory(u.at) || !coastOf(u.at).has(tr!.at)) fail('notCoast', { a: name(u.at), b: name(tr!.at) });
+    if (u.moved > 0 || u.cargoDone) fail('loadMoved');
+    if (enemiesAt(s, tr!.at, p).length) fail('loadContested');
   }
   const cargo = [...cargoOf(s, tr!).map(u => u.type), ...us.map(u => u.type)].sort((a, b) => (a === 'inf' ? 0 : 1) - (b === 'inf' ? 0 : 1)) as UnitType[];
-  if (!cargoFits(cargo)) fail('A transport carries 1 or 2 infantry, or 1 armor, or 1 AA gun.');
+  if (!cargoFits(cargo)) fail('cargo');
   for (const u of us) { u.from = u.at; u.at = tr!.at; u.onTransport = tr!.id; u.cargoDone = true; u.moved = UNITS[u.type].move; u.phaseMoved = s.phase === 'combatMove' ? 'combat' : 'noncombat'; }
 }
 
 function unload(c: Ctx, p: Power, ids: number[], to: string) {
   const s = c.s;
   const combat = s.phase === 'combatMove';
-  if (!combat && s.phase !== 'nonCombatMove') fail('Unload during a movement phase.');
-  const us = ids.map(id => unitById(s, id) ?? fail('Unknown unit.'));
-  const tr = unitById(s, us[0].onTransport ?? -1) ?? fail('These units are not aboard a transport.');
+  if (!combat && s.phase !== 'nonCombatMove') fail('unloadPhase');
+  const us = ids.map(id => unitById(s, id) ?? fail('unknownUnit'));
+  const tr = unitById(s, us[0].onTransport ?? -1) ?? fail('unloadNotAboard');
   for (const u of us) {
-    if (u.owner !== p) fail('You can only unload your own units.');
-    if (u.onTransport !== tr.id) fail('Unload units from one transport at a time.');
-    if (!combat && u.phaseMoved === 'combat') fail('Units that took part in combat movement cannot land in non-combat movement.');
+    if (u.owner !== p) fail('unloadOwn');
+    if (u.onTransport !== tr.id) fail('unloadOne');
+    if (!combat && u.phaseMoved === 'combat') fail('unloadAfterCombat');
   }
-  if (!coastOf(tr.at).has(to)) fail(`${name(to)} is not on the coast of ${name(tr.at)}.`);
+  if (!coastOf(tr.at).has(to)) fail('notCoast', { a: name(to), b: name(tr.at) });
   if (combat) {
-    if (!enemyOrNeutral(s, to, p) && !enemiesAt(s, to, p).length) fail('In combat movement, land only in enemy territory (an amphibious assault). Reinforce friendly territory in non-combat movement.');
+    if (!enemyOrNeutral(s, to, p) && !enemiesAt(s, to, p).length) fail('unloadCombat');
     if (isNeutral(s, to)) { payNeutral(c, p, to); capture(c, p, to, 'neutral'); }
-  } else if (!friendlyTerritory(s, to, p)) fail('Non-combat landings must be in friendly territory.');
+  } else if (!friendlyTerritory(s, to, p)) fail('unloadFriendly');
   const contested = enemiesAt(s, tr.at, p).length > 0;
   for (const u of us) {
     u.cargoDone = true; u.phaseMoved = combat ? 'combat' : 'noncombat';
@@ -331,22 +346,22 @@ function unload(c: Ctx, p: Power, ids: number[], to: string) {
     u.at = to; u.onTransport = undefined; u.from = tr.at; u.amphibious = combat || undefined;
   }
   if (tr.owner === p) tr.done = true;
-  if (contested) log(c, `Troops will land in ${name(to)} once the sea battle in ${name(tr.at)} is won.`);
+  if (contested) log(c, 'landingWaits', { where: name(to), sea: name(tr.at) });
 }
 
 function rocket(c: Ctx, p: Power, from: string, target: string) {
   const s = c.s;
-  if (s.phase !== 'combat') fail('Rockets are fired in the combat phase.');
-  if (!s.tech[p].includes('rockets')) fail('You have not developed rockets.');
-  if (s.rocketUsed) fail('One rocket attack per turn.');
-  if (!s.units.some(u => u.at === from && u.type === 'aa' && u.owner === p)) fail('Rockets launch from one of your AA guns.');
-  if (!s.ic[target] || !enemyOrNeutral(s, target, p) || isNeutral(s, target)) fail('The target must be an enemy industrial complex.');
-  if (!distanceWithin(from, new Set([target]), 3)) fail('The target must be within 3 spaces of the AA gun.');
+  if (s.phase !== 'combat') fail('rocketPhase');
+  if (!s.tech[p].includes('rockets')) fail('rocketNone');
+  if (s.rocketUsed) fail('rocketUsed');
+  if (!s.units.some(u => u.at === from && u.type === 'aa' && u.owner === p)) fail('rocketFrom');
+  if (!s.ic[target] || !enemyOrNeutral(s, target, p) || isNeutral(s, target)) fail('rocketTarget');
+  if (!distanceWithin(from, new Set([target]), 3)) fail('rocketRange');
   const victim = s.owner[target] as Power;
   const v = roll(s), pay = Math.min(v, s.ipc[victim]);
   s.ipc[victim] -= pay; s.rocketUsed = true;
-  c.ev.push({ kind: 'dice', text: 'Rocket attack', roll: { who: 'attacker', label: 'Rocket', dice: [{ unit: 0, type: 'aa', value: v, need: 6, hit: true }] } });
-  log(c, `A rocket from ${name(from)} hits ${name(target)}: ${POWER_NAME[victim]} loses ${pay} IPCs.`);
+  c.ev.push({ kind: 'dice', msg: m('dice.rocket'), roll: { who: 'attacker', label: m('dice.rocket'), mode: 'total', dice: [{ unit: 0, type: 'aa', value: v, need: 6, hit: true }] } });
+  log(c, 'rocket', { from: name(from), where: name(target), who: P(victim), cost: $(pay) });
 }
 
 // ---------- capture ----------
@@ -361,11 +376,11 @@ function capture(c: Ctx, p: Power, t: string, how: 'battle' | 'blitz' | 'neutral
   if (s.ic[t]) s.ic[t] = TERRITORY[t].ic && newOwner === orig ? 'orig' : 'new';
   for (const u of s.units) if (u.at === t && u.type === 'aa' && sideOf(u.owner) !== sideOf(p)) u.owner = newOwner;
   const verb = how === 'neutral' ? 'occupies' : newOwner !== p ? 'liberates' : 'captures';
-  log(c, `${POWER_NAME[p]} ${verb} ${name(t)}${newOwner !== p ? ` for ${POWER_NAME[newOwner]}` : ''}.`, 'capture', { space: t });
+  log(c, verb, { who: P(p), where: name(t), for: P(newOwner) }, 'capture', { space: t });
   if (prev && (Object.keys(CAPITAL) as Power[]).some(q => CAPITAL[q] === t && q === prev)) {
     const take = s.ipc[prev];
     s.ipc[p] += take; s.ipc[prev] = 0;
-    log(c, `${POWER_NAME[p]} seizes ${take} IPCs from the treasury of ${POWER_NAME[prev]}.`, 'capture', { space: t });
+    log(c, 'treasury', { who: P(p), cost: $(take), from: P(prev) }, 'capture', { space: t });
   }
   if (orig && newOwner === orig && CAPITAL[orig] === t) {
     // capital liberated: its owner gets back its other territories held by allies
@@ -373,19 +388,20 @@ function capture(c: Ctx, p: Power, t: string, how: 'battle' | 'blitz' | 'neutral
   }
 }
 
-function destroy(c: Ctx, u: Unit, why: string) {
+/** remove a unit; why is a message key under 'lost.' */
+function destroy(c: Ctx, u: Unit, why: string, p?: Record<string, Param>) {
   const s = c.s;
   const lost = [u, ...s.units.filter(x => x.onTransport === u.id)];
   for (const x of s.units) if (x.onCarrier === u.id) x.onCarrier = undefined;
   s.units = s.units.filter(x => !lost.includes(x));
-  c.ev.push({ kind: 'destroyed', text: `${POWER_NAME[u.owner]} ${UNITS[u.type].name.toLowerCase()} ${why}`, space: u.at });
+  c.ev.push({ kind: 'destroyed', msg: m('lost.' + why, { who: P(u.owner), unit: U(u.type), ...p }), space: u.at });
 }
 
 // ---------- combat ----------
 export function pickLosses(units: Unit[], n: number): Unit[] {
   return [...units].sort((a, b) => LOSS_ORDER.indexOf(a.type) - LOSS_ORDER.indexOf(b.type)).slice(0, n);
 }
-function battleById(s: GameState, id: number) { return s.battles.find(b => b.id === id) ?? fail('No such battle.'); }
+function battleById(s: GameState, id: number) { return s.battles.find(b => b.id === id) ?? fail('noBattle'); }
 
 export function attackersOf(s: GameState, b: Battle): Unit[] {
   return s.units.filter(u => u.at === b.at && u.owner === b.attacker && !u.onTransport && !u.pendingLanding && u.type !== 'aa'
@@ -399,7 +415,7 @@ function defendingPower(s: GameState, b: Battle): Power {
   const d = s.units.filter(u => u.at === b.at && sideOf(u.owner) !== sideOf(b.attacker));
   const own = s.owner[b.at];
   if (own && d.some(u => u.owner === own)) return own;
-  const count: Partial<Record<Power, number>> = {};
+  const count: Record<Power, number> = {};
   for (const u of d) count[u.owner] = (count[u.owner] ?? 0) + 1;
   return (Object.entries(count).sort((a, b) => b[1] - a[1])[0]?.[0] as Power) ?? own ?? b.attacker;
 }
@@ -426,17 +442,17 @@ function createBattles(c: Ctx, p: Power) {
       for (const bb of s.units.filter(u => u.at === z && u.owner === p && u.type === 'bb' && !u.bbSupport)) { bb.bbSupport = b.at; bb.phaseMoved = 'combat'; }
   }
   s.battles = [...sea, ...sbr, ...land];
-  for (const b of s.battles) log(c, `${b.kind === 'sbr' ? 'Bombing raid on' : 'Battle for'} ${name(b.at)}.`, 'battle', { battle: b.id, space: b.at });
+  for (const b of s.battles) log(c, b.kind === 'sbr' ? 'raid' : 'battle', { where: name(b.at) }, 'battle', { battle: b.id, space: b.at });
 }
 
 function battleStep(c: Ctx, id: number) {
   const s = c.s;
-  if (s.phase !== 'combat') fail('Battles are fought in the combat phase.');
+  if (s.phase !== 'combat') fail('battlePhase');
   const b = battleById(s, id);
-  if (b.step === 'done') fail('This battle is over.');
+  if (b.step === 'done') fail('battleOver');
   const active = s.battles.find(x => x.step !== 'start' && x.step !== 'done');
-  if (active && active.id !== b.id) fail(`Finish the battle for ${name(active.at)} first.`);
-  if (b.dependsOn && battleById(s, b.dependsOn).step !== 'done') fail(`The sea battle in ${name(battleById(s, b.dependsOn).at)} must be fought first.`);
+  if (active && active.id !== b.id) fail('battleFinishFirst', { where: name(active.at) });
+  if (b.dependsOn && battleById(s, b.dependsOn).step !== 'done') fail('battleSeaFirst', { where: name(battleById(s, b.dependsOn).at) });
   advance(c, b);
 }
 
@@ -446,7 +462,7 @@ function advance(c: Ctx, b: Battle) {
   for (let guard = 0; guard < 500 && !s.decision && b.step !== 'done'; guard++) stepOnce(c, b);
 }
 
-function rollFor(c: Ctx, b: Battle, who: 'attacker' | 'defender', units: Unit[], label: string): { hits: number; subHits: number } {
+function rollFor(c: Ctx, b: Battle, who: 'attacker' | 'defender', units: Unit[], label: Msg): { hits: number; subHits: number } {
   const s = c.s;
   const dr: DiceRoll = { who, label, dice: [] };
   let hits = 0, subHits = 0;
@@ -461,7 +477,7 @@ function rollFor(c: Ctx, b: Battle, who: 'attacker' | 'defender', units: Unit[],
       if (hit) { if (u.type === 'sub') subHits++; else hits++; }
     }
   }
-  if (dr.dice.length) { b.rolls.push(dr); c.ev.push({ kind: 'dice', text: `${label} in ${name(b.at)}`, roll: dr, battle: b.id }); }
+  if (dr.dice.length) { b.rolls.push(dr); c.ev.push({ kind: 'dice', msg: m('ev.rollIn', { roll: label, where: name(b.at) }), roll: dr, battle: b.id }); }
   return { hits, subHits };
 }
 
@@ -489,7 +505,7 @@ function stepOnce(c: Ctx, b: Battle) {
       const bbs = s.units.filter(u => u.bbSupport === b.at && u.owner === b.attacker);
       b.step = 'aa';
       if (!bbs.length) return;
-      const { hits } = rollFor(c, b, 'attacker', bbs, 'Battleship support fire');
+      const { hits } = rollFor(c, b, 'attacker', bbs, m('dice.bbSupport'));
       for (const bb of bbs) bb.bbSupport = undefined;
       if (hits) askCasualties(c, b, 'defender', hits, false, 'mark');
       return;
@@ -498,14 +514,14 @@ function stepOnce(c: Ctx, b: Battle) {
       b.step = 'attack';
       const planes = A().filter(u => isAir(u.type));
       const hasAA = s.units.some(u => u.at === b.at && u.type === 'aa' && sideOf(u.owner) !== sideOf(b.attacker));
-      if (hasAA && planes.length) aaFire(c, b.attacker, planes, 'AA fire', b.id);
+      if (hasAA && planes.length) aaFire(c, b.attacker, planes, m('dice.aa'), b.id);
       return;
     }
     case 'subs': {
       b.step = 'attack';
       const subs = A().filter(u => u.type === 'sub');
       if (!subs.length) return;
-      const { subHits } = rollFor(c, b, 'attacker', subs, 'Submarine first strike');
+      const { subHits } = rollFor(c, b, 'attacker', subs, m('dice.subStrike'));
       if (subHits) askCasualties(c, b, 'defender', subHits, true, 'remove');
       return;
     }
@@ -513,27 +529,27 @@ function stepOnce(c: Ctx, b: Battle) {
       b.step = 'defend';
       if (b.kind === 'sbr') {
         const bombers = A();
-        const dr: DiceRoll = { who: 'attacker', label: 'Bombing damage', dice: [] };
+        const dr: DiceRoll = { who: 'attacker', label: m('dice.bombing'), mode: 'total', dice: [] };
         let sum = 0;
         for (const u of bombers) for (let k = 0; k < (s.tech[u.owner].includes('heavyBombers') ? 3 : 1); k++) { const v = roll(s); sum += v; dr.dice.push({ unit: u.id, type: 'bmb', value: v, need: 6, hit: true }); }
-        if (dr.dice.length) { b.rolls.push(dr); c.ev.push({ kind: 'dice', text: `Bombing ${name(b.at)}`, roll: dr, battle: b.id }); }
+        if (dr.dice.length) { b.rolls.push(dr); c.ev.push({ kind: 'dice', msg: m('ev.bombing', { where: name(b.at) }), roll: dr, battle: b.id }); }
         const victim = s.owner[b.at] as Power;
         const pay = Math.min(sum, s.ipc[victim]);
         s.ipc[victim] -= pay;
-        if (bombers.length) log(c, `Bombers hit the factories of ${name(b.at)}: ${POWER_NAME[victim]} surrenders ${pay} IPCs.`);
+        if (bombers.length) log(c, 'bombed', { where: name(b.at), who: P(victim), cost: $(pay) });
         b.step = 'done'; b.result = 'attackerWins';
         return;
       }
       if (b.kind === 'land' && (!D().length || !A().length)) { finishLand(c, b); return; }
       const shooters = A().filter(u => !(b.kind === 'sea' && u.type === 'sub'));
-      const { hits, subHits } = rollFor(c, b, 'attacker', shooters, 'Attacker fires');
+      const { hits, subHits } = rollFor(c, b, 'attacker', shooters, m('dice.attackerFires'));
       const total = hits + subHits;
       if (total) askCasualties(c, b, 'defender', total, false, 'mark');
       return;
     }
     case 'defend': {
       b.step = 'end';
-      const { hits, subHits } = rollFor(c, b, 'defender', D(), 'Defender fires');
+      const { hits, subHits } = rollFor(c, b, 'defender', D(), m('dice.defenderFires'));
       if (subHits) b.pendingHits.push({ on: 'attacker', count: subHits, noAir: true });
       if (hits) b.pendingHits.push({ on: 'attacker', count: hits });
       nextPendingHits(c, b);
@@ -548,7 +564,7 @@ function stepOnce(c: Ctx, b: Battle) {
         return v > 0 && targets.some(t => !(u.type === 'sub' && isAir(t.type)));
       });
       if (!a.length || !d.length) { b.kind === 'land' ? finishLand(c, b) : finishSea(c, b); return; }
-      if (!canHurt(a, d, 'attacker') && !canHurt(d, a, 'defender')) { b.result = 'draw'; b.step = 'done'; log(c, `Neither side can hurt the other in ${name(b.at)}: the battle ends.`); afterSea(c, b); return; }
+      if (!canHurt(a, d, 'attacker') && !canHurt(d, a, 'defender')) { b.result = 'draw'; b.step = 'done'; log(c, 'stalemate', { where: name(b.at) }); afterSea(c, b); return; }
       b.round++;
       if (b.kind === 'sea') {
         const subs = a.filter(u => u.type === 'sub');
@@ -577,7 +593,7 @@ function askCasualties(c: Ctx, b: Battle, on: 'attacker' | 'defender', count: nu
     else for (const id of ids) { const u = unitById(s, id); if (u) destroy(c, u, 'destroyed'); }
   };
   if (n === pool.length || new Set(pool.map(u => u.type)).size === 1) { apply(pickLosses(pool, n).map(u => u.id)); return; }
-  s.decision = { kind: 'casualties', battle: b.id, by, count: n, eligible: pool.map(u => u.id), note: mode === 'mark' ? 'They still fire back this round.' : 'They are removed at once.' };
+  s.decision = { kind: 'casualties', battle: b.id, by, count: n, eligible: pool.map(u => u.id), note: m(mode === 'mark' ? 'note.mark' : 'note.remove') };
   (s.decision as Decision & { mode?: string }).mode = mode;
 }
 
@@ -590,13 +606,13 @@ function nextPendingHits(c: Ctx, b: Battle) {
 
 function chooseCasualties(c: Ctx, ids: number[]) {
   const s = c.s, d = s.decision;
-  if (!d || (d.kind !== 'casualties' && d.kind !== 'aaCasualties')) fail('No casualties to choose.');
+  if (!d || (d.kind !== 'casualties' && d.kind !== 'aaCasualties')) fail('noCasualties');
   const dd = d as Extract<Decision, { kind: 'casualties' | 'aaCasualties' }> & { mode?: string };
-  if (new Set(ids).size !== dd.count || ids.some(id => !dd.eligible.includes(id))) fail(`Choose exactly ${dd.count} of the units in the battle.`);
+  if (new Set(ids).size !== dd.count || ids.some(id => !dd.eligible.includes(id))) fail('casualtyCount', { n: dd.count });
   const b = battleById(s, dd.battle);
   s.decision = null;
   if (dd.kind === 'casualties' && dd.mode === 'mark') b.defenderLosses.push(...ids);
-  else for (const id of ids) { const u = unitById(s, id); if (u) destroy(c, u, dd.kind === 'aaCasualties' ? 'shot down by AA' : 'destroyed'); }
+  else for (const id of ids) { const u = unitById(s, id); if (u) destroy(c, u, dd.kind === 'aaCasualties' ? 'shotDown' : 'destroyed'); }
   nextPendingHits(c, b);
   advance(c, b);
 }
@@ -623,31 +639,31 @@ function subWithdrawOptions(s: GameState, b: Battle, who: 'attacker' | 'defender
 
 function chooseRetreat(c: Ctx, to: string | null) {
   const s = c.s, d = s.decision;
-  if (!d || d.kind !== 'retreat') fail('No retreat decision is waiting.');
+  if (!d || d.kind !== 'retreat') fail('noRetreat');
   const dd = d as Extract<Decision, { kind: 'retreat' }>;
   const b = battleById(s, dd.battle);
   s.decision = null;
   if (to === null) { advance(c, b); return; }
-  if (!dd.options.includes(to)) fail('Retreat to a space the attack came from.');
+  if (!dd.options.includes(to)) fail('retreatWhere');
   for (const u of attackersOf(s, b)) {
     u.at = to;
     for (const x of s.units) if (x.onTransport === u.id || x.onCarrier === u.id) x.at = to;
   }
   b.result = 'retreated'; b.step = 'done';
-  log(c, `${POWER_NAME[b.attacker]} retreats from ${name(b.at)} to ${name(to)}.`);
+  log(c, 'retreat', { who: P(b.attacker), from: name(b.at), to: name(to) });
   if (b.kind === 'sea') afterSea(c, b);
 }
 
 function chooseSubWithdraw(c: Ctx, to: string | null) {
   const s = c.s, d = s.decision;
-  if (!d || d.kind !== 'subWithdraw') fail('No submarine decision is waiting.');
+  if (!d || d.kind !== 'subWithdraw') fail('noSubDecision');
   const dd = d as Extract<Decision, { kind: 'subWithdraw' }>;
   const b = battleById(s, dd.battle);
   s.decision = null;
   if (to !== null) {
-    if (!dd.options.includes(to)) fail('Withdraw to one of the offered sea zones.');
+    if (!dd.options.includes(to)) fail('withdrawWhere');
     for (const id of dd.subs) { const u = unitById(s, id); if (u) u.at = to; }
-    log(c, `Submarines withdraw from ${name(b.at)} to ${name(to)}.`);
+    log(c, 'subsWithdraw', { from: name(b.at), to: name(to) });
   }
   const a = attackersOf(s, b), dd2 = defendersOf(s, b);
   if (!a.length || !dd2.length) { finishSea(c, b); return; }
@@ -664,9 +680,9 @@ function finishLand(c: Ctx, b: Battle) {
   const s = c.s;
   const a = attackersOf(s, b), d = defendersOf(s, b);
   b.step = 'done';
-  if (d.length) { b.result = 'defenderWins'; log(c, `The attack on ${name(b.at)} fails.`); return; }
-  if (!a.length) { b.result = 'draw'; log(c, `Both sides are destroyed in ${name(b.at)}; the defender holds.`); return; }
-  if (!a.some(u => isLand(u.type))) { b.result = 'defenderWins'; log(c, `Only planes survive in ${name(b.at)}: planes cannot take a territory.`); return; }
+  if (d.length) { b.result = 'defenderWins'; log(c, 'attackFails', { where: name(b.at) }); return; }
+  if (!a.length) { b.result = 'draw'; log(c, 'bothDestroyed', { where: name(b.at) }); return; }
+  if (!a.some(u => isLand(u.type))) { b.result = 'defenderWins'; log(c, 'onlyPlanes', { where: name(b.at) }); return; }
   b.result = 'attackerWins';
   capture(c, b.attacker, b.at, 'battle');
 }
@@ -676,7 +692,7 @@ function finishSea(c: Ctx, b: Battle) {
   const a = attackersOf(s, b), d = defendersOf(s, b);
   b.step = 'done';
   b.result = !d.length && a.length ? 'attackerWins' : !a.length && d.length ? 'defenderWins' : 'draw';
-  log(c, b.result === 'attackerWins' ? `${POWER_NAME[b.attacker]} clears ${name(b.at)}.` : b.result === 'defenderWins' ? `The attack in ${name(b.at)} is beaten off.` : `The sea battle in ${name(b.at)} ends with no winner.`);
+  log(c, b.result === 'attackerWins' ? 'seaCleared' : b.result === 'defenderWins' ? 'seaBeaten' : 'seaDraw', { who: P(b.attacker), where: name(b.at) });
   afterSea(c, b);
 }
 
@@ -690,19 +706,19 @@ function afterSea(c: Ctx, b: Battle) {
     if (room >= 0) continue;
     const ftrs = s.units.filter(u => u.at === b.at && u.type === 'ftr' && sideOf(u.owner) === sd && u.owner !== b.attacker);
     const island = [...coastOf(b.at)].find(t => TERRITORY[t].island && friendlyTerritory(s, t, p0));
-    for (const f of ftrs) { if (room >= 0) break; if (island) { f.at = island; f.onCarrier = undefined; } else destroy(c, f, 'lost with no carrier to land on'); room++; }
+    for (const f of ftrs) { if (room >= 0) break; if (island) { f.at = island; f.onCarrier = undefined; } else destroy(c, f, 'noCarrier'); room++; }
   }
 }
 
 // ---------- end of phases ----------
 function endPhase(c: Ctx, p: Power) {
   const s = c.s;
-  if (s.winner) fail('The war is over.');
+  if (s.winner) fail('warOver');
   switch (s.phase) {
     case 'research': s.phase = 'purchase'; break;
     case 'purchase': {
       const bought = (Object.entries(s.purchases) as [Buyable, number][]).filter(([, n]) => n > 0);
-      if (bought.length) log(c, `${POWER_NAME[p]} buys ${bought.map(([k, n]) => `${n} ${k === 'ic' ? `industrial complex${n > 1 ? 'es' : ''}` : UNITS[k as UnitType].name.toLowerCase()}`).join(', ')}.`);
+      if (bought.length) log(c, 'buys', { who: P(p), what: bought.map(([k, n]) => m('count', { n, unit: k === 'ic' ? m('unit.ic') : U(k) })) });
       s.phase = 'combatMove';
       break;
     }
@@ -712,7 +728,7 @@ function endPhase(c: Ctx, p: Power) {
       break;
     case 'combat': {
       const open = s.battles.filter(b => b.step !== 'done');
-      if (open.length) fail(`Fight every battle first: ${open.map(b => name(b.at)).join(', ')}.`);
+      if (open.length) fail('battlesLeft', { where: open.map(b => name(b.at)) });
       s.battles = [];
       for (const u of s.units) { u.pendingLanding = undefined; u.bbSupport = undefined; }
       s.phase = 'nonCombatMove';
@@ -725,9 +741,9 @@ function endPhase(c: Ctx, p: Power) {
     case 'place':
       endTurn(c, p);
       return;
-    default: fail('Nothing to end.');
+    default: fail('nothingToEnd');
   }
-  c.ev.push({ kind: 'phase', text: s.phase });
+  c.ev.push({ kind: 'phase', msg: m('phase.' + s.phase) });
 }
 
 function landAircraft(c: Ctx, p: Power) {
@@ -735,13 +751,13 @@ function landAircraft(c: Ctx, p: Power) {
   for (const u of s.units.filter(x => x.owner === p && isAir(x.type))) {
     u.sbr = undefined;
     if (isTerritory(u.at)) {
-      if (!friendlyTerritory(s, u.at, p) || (s.capturedThisTurn.includes(u.at) && u.phaseMoved)) destroy(c, u, `crashes: no friendly landing place in ${name(u.at)}`);
-    } else if (u.type === 'bmb') destroy(c, u, `is lost at sea in ${name(u.at)}`);
+      if (!friendlyTerritory(s, u.at, p) || (s.capturedThisTurn.includes(u.at) && u.phaseMoved)) destroy(c, u, 'crash', { where: name(u.at) });
+    } else if (u.type === 'bmb') destroy(c, u, 'lostAtSea', { where: name(u.at) });
   }
   const zones = new Set(s.units.filter(x => x.owner === p && x.type === 'ftr' && isZone(x.at)).map(x => x.at));
   for (const z of zones) {
     let room = carrierRoom(s, z, p);
-    for (const f of s.units.filter(x => x.at === z && x.type === 'ftr' && x.owner === p).reverse()) { if (room >= 0) break; destroy(c, f, `is lost at sea in ${name(z)}: no room on a carrier`); room++; }
+    for (const f of s.units.filter(x => x.at === z && x.type === 'ftr' && x.owner === p).reverse()) { if (room >= 0) break; destroy(c, f, 'noRoom', { where: name(z) }); room++; }
     for (const f of s.units.filter(x => x.at === z && x.type === 'ftr' && !x.onCarrier)) {
       const cv = s.units.find(cv => cv.at === z && cv.type === 'cv' && sideOf(cv.owner) === sideOf(f.owner) && s.units.filter(g => g.onCarrier === cv.id).length < 2);
       if (cv) f.onCarrier = cv.id;
@@ -757,22 +773,22 @@ export function placementCapacity(s: GameState, p: Power, t: string): number {
 }
 function place(c: Ctx, p: Power, type: Buyable, at: string) {
   const s = c.s;
-  if (s.phase !== 'place') fail('Place new units in the placement phase.');
-  if (!(s.purchases[type] ?? 0)) fail('You have none of those waiting to be placed.');
+  if (s.phase !== 'place') fail('placePhase');
+  if (!(s.purchases[type] ?? 0)) fail('placeNone');
   if (type === 'ic') {
-    if (!isTerritory(at) || s.owner[at] !== p || s.turnStartOwner[at] !== p) fail('Build a complex in a territory you have held since the start of your turn.');
-    if (s.ic[at]) fail('Only one industrial complex per territory.');
+    if (!isTerritory(at) || s.owner[at] !== p || s.turnStartOwner[at] !== p) fail('placeComplexWhere');
+    if (s.ic[at]) fail('placeComplexOne');
     s.ic[at] = 'new';
   } else if (isSea(type)) {
-    if (!isZone(at)) fail('Ships are placed in a sea zone.');
+    if (!isZone(at)) fail('placeShipsSea');
     const factory = [...coastOf(at)].find(t => placementCapacity(s, p, t) > 0) as string;
-    if (!factory) fail('Ships go in a sea zone next to one of your industrial complexes (with production left this turn).');
-    if (!s.options.navalPlacementEnemyZones && enemiesAt(s, at, p).length) fail('That sea zone holds enemy units.');
+    if (!factory) fail('placeShipsComplex');
+    if (!s.options.navalPlacementEnemyZones && enemiesAt(s, at, p).length) fail('placeShipsEnemy');
     s.placedAt[factory] = (s.placedAt[factory] ?? 0) + 1;
     s.units.push({ id: s.nextId++, type: type as UnitType, owner: p, at, moved: 0 });
   } else {
-    if (placementCapacity(s, p, at) <= 0) fail('Place units in a territory where you have had an industrial complex since the start of your turn (with production left).');
-    if (type === 'aa' && s.units.some(u => u.at === at && u.type === 'aa')) fail('Only one AA gun per territory.');
+    if (placementCapacity(s, p, at) <= 0) fail('placeWhere');
+    if (type === 'aa' && s.units.some(u => u.at === at && u.type === 'aa')) fail('placeAaOne');
     s.placedAt[at] = (s.placedAt[at] ?? 0) + 1;
     s.units.push({ id: s.nextId++, type: type as UnitType, owner: p, at, moved: 0 });
   }
@@ -783,12 +799,12 @@ function place(c: Ctx, p: Power, type: Buyable, at: string) {
 function endTurn(c: Ctx, p: Power) {
   const s = c.s;
   const lost = Object.entries(s.purchases).filter(([, n]) => n && n > 0);
-  if (lost.length) log(c, `${POWER_NAME[p]} could not place ${lost.map(([k, n]) => `${n} ${k === 'ic' ? 'complex' : UNITS[k as UnitType].name.toLowerCase()}`).join(', ')}; they are lost.`);
+  if (lost.length) log(c, 'unplaced', { who: P(p), what: lost.map(([k, n]) => m('count', { n: n!, unit: k === 'ic' ? m('unit.ic') : U(k) })) });
   if (s.owner[CAPITAL[p]] === p) {
     const inc = nationalProduction(s, p);
     s.ipc[p] += inc;
-    log(c, `${POWER_NAME[p]} collects ${inc} IPCs.`, 'income');
-  } else log(c, `${POWER_NAME[p]} collects nothing: its capital is occupied.`, 'income');
+    log(c, 'income', { who: P(p), cost: $(inc) }, 'income');
+  } else log(c, 'noIncome', { who: P(p) }, 'income');
   checkVictory(c, s.turn === TURN_ORDER.length - 1);
   if (s.winner) { s.phase = 'gameOver'; return; }
   s.turn = (s.turn + 1) % TURN_ORDER.length;
@@ -803,22 +819,14 @@ export function beginTurn(c: { s: GameState; ev: GameEvent[] }) {
   for (const u of s.units) { u.moved = 0; u.phaseMoved = undefined; u.cargoDone = undefined; u.done = undefined; u.from = undefined; u.amphibious = undefined; u.sbr = undefined; }
   s.phase = 'research';
   const alive = Object.values(s.owner).includes(p) || s.units.some(u => u.owner === p);
-  c.ev.push({ kind: 'phase', text: 'turn' });
-  if (!alive) { log(c, `${POWER_NAME[p]} is out of the war.`); endTurn(c as Ctx, p); }
+  c.ev.push({ kind: 'phase', msg: m('phase.turn') });
+  if (!alive) { log(c, 'outOfWar', { who: P(p) }); endTurn(c as Ctx, p); }
 }
 
 function checkVictory(c: Ctx, endOfRound: boolean) {
   const s = c.s;
-  const held = (cap: string, side: 'Allies' | 'Axis') => s.owner[cap] !== null && sideOf(s.owner[cap] as Power) === side;
-  const axisCaps = ['ger', 'jpn'], alliedCaps = ['mos', 'uk', 'eus'];
-  const tv = s.options.totalVictory;
-  if (axisCaps.every(t => held(t, 'Allies')) && (!tv || alliedCaps.every(t => held(t, 'Allies'))))
-    s.winner = { side: 'Allies', reason: 'Both Axis capitals have fallen.' };
-  else if (alliedCaps.filter(t => held(t, 'Axis')).length >= 2 && (!tv || axisCaps.every(t => held(t, 'Axis'))))
-    s.winner = { side: 'Axis', reason: 'The Axis hold two Allied capitals.' };
-  else if (endOfRound && nationalProduction(s, 'GE') + nationalProduction(s, 'JP') >= AXIS_ECONOMIC_TARGET)
-    s.winner = { side: 'Axis', reason: `Germany and Japan reach a combined production of ${AXIS_ECONOMIC_TARGET}.` };
-  if (s.winner) log(c, `VICTORY for the ${s.winner.side}: ${s.winner.reason}`, 'victory');
+  s.winner = SCN.victory(s, endOfRound, p => nationalProduction(s, p));
+  if (s.winner) log(c, 'victory', { side: m('side.' + s.winner.side), reason: s.winner.reason }, 'victory');
 }
 
 /** percentage increase in production for each power (Classic "individual winner") */
@@ -829,3 +837,4 @@ export function individualScores(s: GameState): Record<Power, number> {
 }
 
 export { UNITS, cost, isAir, isLand, isSea };
+export type { Msg };

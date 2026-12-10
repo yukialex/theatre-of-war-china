@@ -1,4 +1,4 @@
-// Builds src/data/map.json: land territories, sea zones, neutral land, adjacency and canals.
+// Builds src/scenarios/world1942/map.json: land territories, sea zones, neutral land, adjacency and canals.
 // Geography comes from Natural Earth (world-atlas). Territory divisions and sea zones are this game's own design.
 import { createRequire } from 'node:module';
 import { writeFileSync } from 'node:fs';
@@ -346,7 +346,7 @@ const out = {
   seaSea: [...seaSea].map(s => s.split('|')),
   canals: CANALS,
 };
-const file = path.join(here, '..', 'src', 'data', 'map.json');
+const file = path.join(here, '..', 'src', 'scenarios', 'world1942', 'map.json');
 writeFileSync(file, JSON.stringify(out));
 console.log(`territories ${territories.length}, sea zones ${zones.length}, land links ${landLinks.length}, coast links ${out.seaLand.length}, sea links ${out.seaSea.length}, ${(JSON.stringify(out).length / 1024).toFixed(0)} KB`);
 const coastless = territories.filter(t => !out.seaLand.some(s => s[1] === t.id)).map(t => t.id);

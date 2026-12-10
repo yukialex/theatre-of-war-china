@@ -2,7 +2,7 @@
 // is checked by the engine like a human's, so the computer cannot break the rules.
 import type { Buyable, Command, GameState, Power, Tech, Unit, UnitType } from '../engine/types';
 import { apply, currentPower, enemiesAt, friendlyTerritory, isNeutral, pickLosses, placementCapacity, attackersOf, defendersOf } from '../engine/game';
-import { CAPITAL, LOSS_ORDER, SIDE, UNITS, attackValue, cost, defenseValue, isAir, isLand, isSea, moveValue } from '../engine/rules';
+import { CAPITAL, LOSS_ORDER, SCN, SIDE, UNITS, attackValue, cost, defenseValue, isAir, isLand, isSea, moveValue } from '../engine/rules';
 import { TERRITORY, ZONE, allNeighbors, canalNeighbors, coastOf, isTerritory, isZone, landNeighbors, seaNeighbors } from '../engine/board';
 
 const enemySide = (a: Power, b: Power) => SIDE[a] !== SIDE[b];
@@ -232,7 +232,7 @@ class Ctx {
     const coastalIcs = Object.keys(s.ic).filter(t => s.owner[t] === p && coastOf(t).size);
     const stranded = this.mine().filter(u => isLand(u.type) && u.type !== 'aa' && isTerritory(u.at) && coastOf(u.at).size && (fd[u.at] ?? 99) > 3).length;
     const transports = this.mine().filter(u => u.type === 'tr').length;
-    const want = threatened ? 0 : Math.min(p === 'US' || p === 'UK' ? 8 : 5, Math.ceil(stranded / 2) + (coastalIcs.some(t => (fd[t] ?? 99) > 3) ? 1 : 0)) - transports;
+    const want = threatened ? 0 : Math.min(SCN.ai?.navalPowers?.includes(p) ? 8 : 5, Math.ceil(stranded / 2) + (coastalIcs.some(t => (fd[t] ?? 99) > 3) ? 1 : 0)) - transports;
     for (let i = 0; i < Math.min(3, want); i++) if (money >= 20) buy('tr');
     // a navy when enemy ships threaten the sea lanes by the home factories
     if (!threatened && coastalIcs.length) {
@@ -260,7 +260,7 @@ class Ctx {
   // ----- combat movement -----
   combatMove() {
     const s = this.w, p = this.p;
-    if (s.options.restrictedAttack && p === 'SU' && s.round === 1) return;
+    if (s.options.restrictedAttack && p === SCN.restrictedAttacker && s.round === 1) return;
     const used = new Set<number>();
     const tech = s.tech[p];
     // units each home territory should keep against the next enemy turn

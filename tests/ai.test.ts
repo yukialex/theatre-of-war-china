@@ -17,7 +17,7 @@ describe('computer player', () => {
     let plan = aiPlan(s);
     for (const cmd of plan) {
       const r = apply(s, cmd);
-      expect(r.ok, `${JSON.stringify(cmd)}: ${r.error}`).toBe(true);
+      expect(r.ok, `${JSON.stringify(cmd)}: ${JSON.stringify(r.error)}`).toBe(true);
       s = r.state;
     }
   });
@@ -31,7 +31,7 @@ describe('computer player', () => {
         const r = aiStep(s, q);
         expect(r, `stuck in ${s.phase}`).not.toBeNull();
         // every battle die hits exactly when it shows the unit's number or less
-        for (const e of r!.events) if (e.kind === 'dice' && e.roll && /fires/.test(e.roll.label)) {
+        for (const e of r!.events) if (e.kind === 'dice' && e.roll && /Fires$/.test(e.roll.label.k)) {
           for (const d of e.roll.dice) { expect(d.value).toBeGreaterThanOrEqual(1); expect(d.value).toBeLessThanOrEqual(6); expect(d.hit).toBe(d.value <= d.need); dice++; }
         }
         s = r!.state; q = r!.queue;

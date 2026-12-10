@@ -2,10 +2,13 @@
 // a casualty line for units that are hit but still fire back, and a dice tray.
 import type { Battle, DiceRoll, GameState, Power, Unit } from '../engine/types';
 import { attackersOf, defendersOf, describeDecision, pickLosses } from '../engine/game';
-import { attackValue, defenseValue, POWER_NAME, SIDE, UNITS } from '../engine/rules';
-import { spaceName } from '../engine/board';
+import { attackValue, defenseValue, SIDE } from '../engine/rules';
 import { pieceIcon } from './pieces';
 import { rollHtml } from './dice';
+import { fname, pname, uname } from './names';
+import { listText, t, tm } from '../i18n/i18n';
+
+const esc = (s: string) => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
 
 export interface BattleUi { chosen: Set<number>; rolls: DiceRoll[]; animate: boolean; computer?: string }
 
@@ -17,10 +20,10 @@ function sideRow(s: GameState, b: Battle, who: 'attacker' | 'defender', units: U
   const val = (u: Unit) => who === 'attacker' ? attackValue(u.type, s.tech[u.owner]) : defenseValue(u.type, s.tech[u.owner]);
   const cell = (u: Unit) => {
     const cls = ['bunit', picking?.has(u.id) ? 'pick' : '', ui.chosen.has(u.id) ? 'chosen' : ''].join(' ');
-    return `<button class="${cls}" data-u="${u.id}" title="${POWER_NAME[u.owner]} ${UNITS[u.type].name}" ${picking?.has(u.id) ? '' : 'tabindex="-1"'}>${pieceIcon(u.type, u.owner, 38)}</button>`;
+    return `<button class="${cls}" data-u="${u.id}" title="${esc(fname(u.owner) + ' ' + uname(u.type))}" ${picking?.has(u.id) ? '' : 'tabindex="-1"'}>${pieceIcon(u.type, u.owner, 38)}</button>`;
   };
   const live = units.filter(u => !b.defenderLosses.includes(u.id));
-  const head = who === 'attacker' ? `Attacker<br>${POWER_NAME[b.attacker]}` : `Defender<br>${defenderName(s, b)}`;
+  const head = who === 'attacker' ? `${esc(t('battle.attacker'))}<br>${esc(fname(b.attacker))}` : `${esc(t('battle.defender'))}<br>${esc(defenderName(s, b))}`;
   return `<div class="bside"><div class="hd">${head}</div>${COLS.map(n =>
     `<div class="col" data-n="${n === 0 ? '–' : n}">${live.filter(u => val(u) === n).map(cell).join('')}</div>`).join('')}</div>`;
 }
@@ -28,7 +31,7 @@ function sideRow(s: GameState, b: Battle, who: 'attacker' | 'defender', units: U
 function defenderName(s: GameState, b: Battle): string {
   const owners = new Set(s.units.filter(u => u.at === b.at && SIDE[u.owner] !== SIDE[b.attacker]).map(u => u.owner));
   if (!owners.size && s.owner[b.at]) owners.add(s.owner[b.at] as Power);
-  return [...owners].map(p => POWER_NAME[p]).join(' & ') || '—';
+  return listText([...owners].map(fname)) || '—';
 }
 
 export function battleHtml(s: GameState, b: Battle, ui: BattleUi): string {
@@ -38,31 +41,30 @@ export function battleHtml(s: GameState, b: Battle, ui: BattleUi): string {
   const d = s.decision && s.decision.battle === b.id ? s.decision : null;
   let controls = '';
   if (d && (d.kind === 'casualties' || d.kind === 'aaCasualties')) {
-    controls = `<p><b>${describeDecision(d)}.</b> ${d.note} Tap the pieces outlined in gold.</p>
-      <div class="btns"><button class="go" data-b="confirm" ${ui.chosen.size === d.count ? '' : 'disabled'}>Confirm ${ui.chosen.size}/${d.count}</button><button data-b="suggest">Cheapest first</button></div>`;
+    controls = `<p><b>${esc(tm(describeDecision(d)))}</b> ${esc(tm(d.note))} ${esc(t('battle.tapGold'))}</p>
+      <div class="btns"><button class="go" data-b="confirm" ${ui.chosen.size === d.count ? '' : 'disabled'}>${esc(t('battle.confirm', { a: ui.chosen.size, b: d.count }))}</button><button data-b="suggest">${esc(t('battle.cheapest'))}</button></div>`;
   } else if (d && d.kind === 'retreat') {
-    controls = `<p><b>${POWER_NAME[d.by]}:</b> press the attack or retreat? All attacking units would withdraw together.</p>
-      <div class="btns"><button class="go" data-b="press">Roll again</button>${d.options.map(o => `<button data-b="retreat" data-to="${o}">Retreat to ${spaceName(o)}</button>`).join('')}</div>`;
+    controls = `<p><b>${esc(fname(d.by))}:</b> ${esc(t('battle.retreatAsk'))}</p>
+      <div class="btns"><button class="go" data-b="press">${esc(t('battle.rollAgain'))}</button>${d.options.map(o => `<button data-b="retreat" data-to="${o}">${esc(t('battle.retreatTo', { where: pname(o) }))}</button>`).join('')}</div>`;
   } else if (d && d.kind === 'subWithdraw') {
-    controls = `<p><b>${POWER_NAME[d.by]}:</b> your submarines may withdraw from the battle.</p>
-      <div class="btns"><button class="go" data-b="stay">Stay and fight</button>${d.options.map(o => `<button data-b="withdraw" data-to="${o}">Withdraw to ${spaceName(o)}</button>`).join('')}</div>`;
+    controls = `<p><b>${esc(fname(d.by))}:</b> ${esc(t('battle.subAsk'))}</p>
+      <div class="btns"><button class="go" data-b="stay">${esc(t('battle.stay'))}</button>${d.options.map(o => `<button data-b="withdraw" data-to="${o}">${esc(t('battle.withdrawTo', { where: pname(o) }))}</button>`).join('')}</div>`;
   } else if (b.step === 'done') {
-    const res = { attackerWins: 'The attacker wins.', defenderWins: 'The defender holds.', draw: 'Neither side wins.', retreated: 'The attacker retreated.' }[b.result ?? 'draw'];
-    controls = `<p><b>${res}</b></p><div class="btns"><button class="go" data-b="close">Back to the map</button></div>`;
+    controls = `<p><b>${esc(t('battle.result.' + (b.result ?? 'draw')))}</b></p><div class="btns"><button class="go" data-b="close">${esc(t('battle.backToMap'))}</button></div>`;
   } else {
-    controls = `<div class="btns"><button class="go" data-b="roll">${b.step === 'start' ? 'Start the battle' : 'Roll dice'}</button><button data-b="close">Later</button></div>`;
+    controls = `<div class="btns"><button class="go" data-b="roll">${esc(t(b.step === 'start' ? 'battle.start' : 'battle.roll'))}</button><button data-b="close">${esc(t('battle.later'))}</button></div>`;
   }
-  if (ui.computer && b.step !== 'done') controls = `<p class="mut"><b>${ui.computer}</b></p>`;
+  if (ui.computer && b.step !== 'done') controls = `<p class="mut"><b>${esc(ui.computer)}</b></p>`;
   const rolls = ui.rolls.length ? ui.rolls : b.rolls.slice(-2);
-  return `<h2>${b.kind === 'sbr' ? 'Bombing raid on' : 'Battle for'} ${spaceName(b.at)}</h2>
-    <p class="mut">${b.round ? `Round ${b.round}. ` : ''}Each piece rolls one die and hits on its column number or less. Hits are simultaneous: units hit by the attacker sit on the casualty line and still fire back this round.</p>
+  return `<h2>${esc(t(b.kind === 'sbr' ? 'battle.titleRaid' : 'battle.title', { where: pname(b.at) }))}</h2>
+    <p class="mut">${b.round ? esc(t('battle.round', { n: b.round })) + ' ' : ''}${esc(t('battle.help'))}</p>
     <div class="bboard">
-      ${b.kind === 'sbr' ? `<p>${aa.length ? 'The AA gun fires once at each bomber, then each surviving bomber rolls for damage.' : 'No AA gun defends the factories.'}</p>` : sideRow(s, b, 'defender', def, ui)}
-      ${aa.length && b.kind !== 'sbr' ? `<div class="mut">AA gun${aa.length > 1 ? 's' : ''} in the territory fire once at each attacking plane before the battle.</div>` : ''}
-      <div class="lossline"><b>Casualty line</b>${marked.map(u => pieceIcon(u.type, u.owner, 34)).join('') || '<span class="mut">empty</span>'}</div>
+      ${b.kind === 'sbr' ? `<p>${esc(t(aa.length ? 'battle.raidAa' : 'battle.raidNoAa'))}</p>` : sideRow(s, b, 'defender', def, ui)}
+      ${aa.length && b.kind !== 'sbr' ? `<div class="mut">${esc(t('battle.aaNote', { n: aa.length }))}</div>` : ''}
+      <div class="lossline"><b>${esc(t('battle.lossLine'))}</b>${marked.map(u => pieceIcon(u.type, u.owner, 34)).join('') || `<span class="mut">${esc(t('battle.empty'))}</span>`}</div>
       ${sideRow(s, b, 'attacker', att, ui)}
     </div>
-    <div class="tray">${rolls.length ? rolls.map(r => rollHtml(r, ui.animate)).join('') : '<div class="lab">The dice are waiting.</div>'}</div>
+    <div class="tray">${rolls.length ? rolls.map(r => rollHtml(r, ui.animate)).join('') : `<div class="lab">${esc(t('battle.diceWaiting'))}</div>`}</div>
     ${controls}`;
 }
 

@@ -4,6 +4,10 @@ import { apply, currentPower } from '../src/engine/game';
 import { TURN_ORDER } from '../src/engine/rules';
 import { coastOf, landNeighbors } from '../src/engine/board';
 import type { Command, GameState, Power, Unit, UnitType } from '../src/engine/types';
+import { tm } from '../src/i18n/i18n';
+
+/** a refusal's reason, in English */
+const why = (r: { error?: Parameters<typeof tm>[0] }) => r.error ? tm(r.error, 'en') : '';
 
 /** empty board with a chosen power to move, in a chosen phase */
 function blank(p: Power, phase: GameState['phase'] = 'combatMove'): GameState {
@@ -20,13 +24,13 @@ function add(s: GameState, type: UnitType, owner: Power, at: string, extra: Part
 }
 function ok(s: GameState, cmd: Command): GameState {
   const r = apply(s, cmd);
-  if (!r.ok) throw new Error(r.error);
+  if (!r.ok) throw new Error(why(r));
   return r.state;
 }
 function no(s: GameState, cmd: Command): string {
   const r = apply(s, cmd);
   expect(r.ok).toBe(false);
-  return r.error!;
+  return why(r);
 }
 /** play out every battle, taking default casualties and never retreating */
 function fightAll(s: GameState): GameState {

@@ -4,20 +4,46 @@
 
 The game design is in [DESIGN.md](DESIGN.md).
 
-Theatre of War - China is built on the codebase of Theatre of War 1942. Until this game's own design is written, it still plays the inherited rules on the inherited world map.
+Theatre of War - China is built on the codebase of Theatre of War 1942. Step 1 of the plan is done: the engine runs **scenarios** (eras) and the screens speak **any language** in the locale files. The only scenario so far is the inherited 1942 world war (`world1942`), kept as the working example until 三國 replaces it.
 
-**Kept as the game's foundation:** the command model (`apply(state, command)` returning state plus events), seeded dice, save/load, undo and replay, the board, battle board and dice screens, the computer player's structure, the map builder, and the self-play and balance tools.
+## Scenarios (eras)
 
-**To be replaced with this game's design:**
-- `src/engine/rules.ts`: sides, units, costs and turn order
-- `src/engine/setup.ts`: starting forces
-- `src/engine/game.ts`: the rule logic that is specific to the old game
-- `tools/build-map.mjs` and `src/data/map.json`: a map of China and its neighbours
-- `src/ai/ai.ts`: buying and attack choices for the new units
-- `src/ui/rulesguide.ts` and the new-game text in `src/main.ts`
-- `tests/`: one test per new rule
+Each era is a package under `src/scenarios/<id>/`:
 
-The notes below describe the inherited game.
+```
+src/scenarios/
+  index.ts             every era the game offers, and the default
+  world1942/
+    index.ts           the Scenario: factions (turn order, side, capital, colours, set-up), units, unit codes,
+                       loss order, weapons table, costs, optional rules, victory check, status line
+    map.json           the map (built by tools/build-map.mjs)
+    pieces.ts          piece silhouettes
+    locales/en.json    this era's words: factions, sides, units, weapons, money, places, rules guide,
+    locales/zh-Hant.json   new-game text (era.<id>.*) and optional rules
+```
+
+The `Scenario` interface is in `src/engine/scenario.ts`. `useScenario(id)` (in `src/engine/rules.ts`) makes an era active: the engine's `TURN_ORDER`, `UNITS`, `CAPITAL`, `MAP` and the rest are ES module live bindings, so every module sees the active era. A game records its era in `GameState.scenario`; `createGame(seed, options, scenario)` starts one, and `apply()` switches to the game's era if another is active.
+
+Faction ids must be unique across eras (the new-game dialog shows every era's factions, and their colours and names are found by id).
+
+The movement and combat rules in `src/engine/game.ts` are still those of the inherited game (transports, carriers, submarines, AA guns, strategic bombing). They are shared by every era for now; steps 2 and 3 split them into a common core and per-era rule modules (terrain, sieges, generals, river warfare) as 三國 needs them.
+
+**To add an era:** make `src/scenarios/<id>/` with the files above, add it to `src/scenarios/index.ts`, and run `npm test`: the tests check that both languages have the same keys, that every faction, unit, side, weapon, optional rule and rules section has words, and that the set-up uses real spaces and units.
+
+## Languages
+
+`src/i18n/i18n.ts` holds the translation tables. Game data and the engine never hold display text: they hold **messages**, a key and parameters (`{ k: 'err.tooFar', p: { unit: { k: 'unit.arm' } } }`). A parameter can itself be a message, or a list of messages, which is joined the way the language joins lists. The screen turns messages into words with `tm(msg)`; `t(key, params)` does the same for a key.
+
+- Refusals from the engine are `err.*`, war-diary lines `log.*`, losses `lost.*`, dice labels `dice.*`. Saved games keep messages, so the diary of a loaded game shows in whatever language is chosen.
+- Shared words (screens and engine) are in `src/locales/<lang>.json`; each era's words in its own `locales/`. The active era's words are loaded last, so they win when two eras use the same key.
+- A translation is a string with `{name}` slots, or `{ "one": …, "other": … }` plural forms chosen by the parameter `n`. Missing words fall back to English, then to the key; a place name falls back to the map file's name.
+- Languages now: Traditional Chinese (`zh-Hant`, the default) and English (`en`). The player picks one in the Game menu or the new-game dialog; the choice is remembered. Without a choice, an English browser gets English and everything else Traditional Chinese.
+- **To add a language:** add it to `LANGS` and `LANG_NAME` in `src/i18n/i18n.ts`, copy `src/locales/en.json` and each era's `locales/en.json` to the new language and translate them. The tests fail until every key is there.
+- Fixed words in the page skeleton carry `data-i` (text), `data-it` (title) or `data-ia` (aria-label) with a key; `applyLang()` in `src/main.ts` fills them.
+
+## The inherited game
+
+The notes below describe the inherited game, which the `world1942` scenario still plays.
 
 ## Goal
 
@@ -29,15 +55,18 @@ A browser board game that plays by the Classic (2nd edition) rules: same turn se
 src/
   engine/        rules only, no DOM
     types.ts       GameState, Unit, Battle, Decision, Command, events
-    rules.ts       unit table, costs, weapons development, turn order, capitals
-    board.ts       map graph from src/data/map.json: land borders, coasts, sea links, canals
-    setup.ts       starting forces, createGame(), national production
+    scenario.ts    what an era supplies to the engine
+    rules.ts       the active era (useScenario), unit values, costs, weapons
+    board.ts       the active era's map graph: land borders, coasts, sea links, canals
+    setup.ts       createGame() from the era's set-up, national production
     game.ts        apply(state, command) → new state + events; movement, combat, placement, income, victory
-  data/map.json  generated by tools/build-map.mjs
-  ui/            board, pieces, battle board, dice tray (step 7)
+  scenarios/     one package per era (see above)
+  i18n/          translation: messages, plurals, lists, language choice
+  locales/       shared words in each language
+  ui/            board, pieces, battle board, dice tray, names in the current language
   ai/            computer player
   net/           transport for online play (later; LocalTransport first)
-tools/build-map.mjs  builds the map from Natural Earth borders
+tools/build-map.mjs  builds the 1942 map from Natural Earth borders
 tests/           one test per rule
 docs/            this file
 ```

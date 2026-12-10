@@ -1,11 +1,12 @@
 // The board: real coastlines, sea zones, territories tinted by owner, pieces standing in each space.
 import type { GameState, Power, Unit, UnitType } from '../engine/types';
 import { MAP, TERRITORY, ZONE, isZone } from '../engine/board';
-import { CAPITAL, TURN_ORDER } from '../engine/rules';
-import { POWER_LIGHT, pieceDefs, pieceSvg } from './pieces';
+import { CAPITAL, TURN_ORDER, UNITS } from '../engine/rules';
+import { factionLight, pieceDefs, pieceSvg } from './pieces';
+import { pname } from './names';
+import { t } from '../i18n/i18n';
 
-const TYPE_ORDER: UnitType[] = ['inf', 'arm', 'aa', 'ftr', 'bmb', 'bb', 'cv', 'sub', 'tr'];
-const CAPS = new Set(Object.values(CAPITAL));
+const esc = (s: string) => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]!));
 export interface Marks { selected?: string | null; dests?: Set<string>; battles?: Set<string>; info?: string | null; placeable?: Set<string> }
 
 export class MapView {
@@ -18,15 +19,16 @@ export class MapView {
   constructor(board: HTMLElement) {
     this.board = board;
     this.svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    this.svg.setAttribute('viewBox', `0 0 ${MAP.w} ${MAP.h}`);
     this.svg.setAttribute('role', 'img');
-    this.svg.setAttribute('aria-label', 'Game board');
     board.appendChild(this.svg);
-    this.buildStatic();
+    this.rebuild();
   }
 
-  private buildStatic() {
-    const labelZone = MAP.zones.map(z => `<text class="lbl" x="${z.x}" y="${z.y}" text-anchor="middle" font-size="10" font-style="italic" fill="#3d6470" stroke="#c4dde2" stroke-width="2.5" opacity=".9">${z.name}</text>`).join('');
+  /** draw the parts that change only with the scenario or the language */
+  rebuild() {
+    this.svg.setAttribute('viewBox', `0 0 ${MAP.w} ${MAP.h}`);
+    this.svg.setAttribute('aria-label', t('ui.boardLabel'));
+    const labelZone = MAP.zones.map(z => `<text class="lbl" x="${z.x}" y="${z.y}" text-anchor="middle" font-size="10" font-style="italic" fill="#3d6470" stroke="#c4dde2" stroke-width="2.5" opacity=".9">${esc(pname(z.id))}</text>`).join('');
     this.svg.innerHTML = `<defs>${pieceDefs()}
       <pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" fill="#e6dcc0"/><path d="M0 0V7" stroke="#d2c59f" stroke-width="2.4"/></pattern>
       <radialGradient id="seaG" cx="50%" cy="45%" r="75%"><stop offset="0" stop-color="#b9d8de"/><stop offset="1" stop-color="#8fb6c0"/></radialGradient>
@@ -40,6 +42,7 @@ export class MapView {
       <g id="hl"></g><g id="dyn"></g>`;
     this.dyn = this.svg.querySelector('#dyn')!;
     this.hl = this.svg.querySelector('#hl')!;
+    this.setZoom(this.zoom);
   }
 
   setZoom(z: number, center?: [number, number]) {
@@ -60,7 +63,7 @@ export class MapView {
     for (const t of MAP.territories) {
       const o = s.owner[t.id] as Power | null;
       const el = this.svg.querySelector(`#t-${t.id}`)!;
-      el.setAttribute('fill', o ? POWER_LIGHT[o] : 'url(#hatch)');
+      el.setAttribute('fill', o ? factionLight(o) : 'url(#hatch)');
     }
     let hl = '';
     const outline = (id: string, attrs: string) => {
@@ -74,10 +77,11 @@ export class MapView {
     this.hl.innerHTML = hl;
 
     let d = '';
+    const caps = new Set(Object.values(CAPITAL));
     for (const t of MAP.territories) {
-      const cap = CAPS.has(t.id), ic = s.ic[t.id];
-      d += `<text class="lbl" x="${t.x}" y="${t.y - 14 * k}" text-anchor="middle" font-size="${(cap ? 13 : 11) * k}" font-weight="${cap ? 700 : 600}" fill="#1c1a15" stroke="#fdf6e1" stroke-width="${3 * k}">${cap ? '★ ' : ''}${t.name}${t.ipc ? ` <tspan font-size="${9.5 * k}" fill="#6b5f43">${t.ipc}</tspan>` : ''}</text>`;
-      if (ic) d += `<g pointer-events="none" opacity=".95">${pieceSvg('ic', (s.owner[t.id] ?? 'GE') as Power, t.x - 30 * k, t.y - 30 * k, 18 * k)}</g>`;
+      const cap = caps.has(t.id), ic = s.ic[t.id];
+      d += `<text class="lbl" x="${t.x}" y="${t.y - 14 * k}" text-anchor="middle" font-size="${(cap ? 13 : 11) * k}" font-weight="${cap ? 700 : 600}" fill="#1c1a15" stroke="#fdf6e1" stroke-width="${3 * k}">${cap ? '★ ' : ''}${esc(pname(t.id))}${t.ipc ? ` <tspan font-size="${9.5 * k}" fill="#6b5f43">${t.ipc}</tspan>` : ''}</text>`;
+      if (ic) d += `<g pointer-events="none" opacity=".95">${pieceSvg('ic', (s.owner[t.id] ?? TURN_ORDER[0]) as Power, t.x - 30 * k, t.y - 30 * k, 18 * k)}</g>`;
       d += this.stack(s, t.id, t.x, t.y, k);
     }
     for (const z of MAP.zones) d += this.stack(s, z.id, z.x, z.y + 6 * k, k);
@@ -89,7 +93,7 @@ export class MapView {
     const here = s.units.filter(u => u.at === at && !u.onTransport);
     if (!here.length) return '';
     const groups = new Map<string, Unit[]>();
-    for (const p of TURN_ORDER) for (const t of TYPE_ORDER) {
+    for (const p of TURN_ORDER) for (const t of Object.keys(UNITS) as UnitType[]) {
       const g = here.filter(u => u.owner === p && u.type === t);
       if (g.length) groups.set(p + ':' + t, g);
     }
@@ -114,4 +118,3 @@ export class MapView {
   }
 }
 
-export const spaceLabel = (id: string) => (TERRITORY[id] ?? ZONE[id])?.name ?? id;

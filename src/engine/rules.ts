@@ -1,34 +1,50 @@
+// The active scenario's rules. The bindings below are set by useScenario(); modules that import them
+// always see the current scenario's values (ES module live bindings).
 import type { Power, Side, UnitType, Buyable, Tech } from './types';
+import type { Scenario, UnitSpec } from './scenario';
+import { SCENARIOS, SCENARIO_LIST, DEFAULT_SCENARIO } from '../scenarios';
+import { setMap } from './board';
+import { addAll } from '../i18n/i18n';
+import '../locales';
 
-export const TURN_ORDER: Power[] = ['SU', 'GE', 'UK', 'JP', 'US'];
-export const SIDE: Record<Power, Side> = { SU: 'Allies', GE: 'Axis', UK: 'Allies', JP: 'Axis', US: 'Allies' };
-export const CAPITAL: Record<Power, string> = { SU: 'mos', GE: 'ger', UK: 'uk', JP: 'jpn', US: 'eus' };
-export const POWER_NAME: Record<Power, string> = { SU: 'Soviet Union', GE: 'Germany', UK: 'United Kingdom', JP: 'Japan', US: 'United States' };
+export type { UnitSpec };
 
-export interface UnitSpec { name: string; cost: number; attack: number; defense: number; move: number; domain: 'land' | 'air' | 'sea' }
-export const UNITS: Record<UnitType, UnitSpec> = {
-  inf: { name: 'Infantry', cost: 3, attack: 1, defense: 2, move: 1, domain: 'land' },
-  arm: { name: 'Armor', cost: 5, attack: 3, defense: 2, move: 2, domain: 'land' },
-  ftr: { name: 'Fighter', cost: 12, attack: 3, defense: 4, move: 4, domain: 'air' },
-  bmb: { name: 'Bomber', cost: 15, attack: 4, defense: 1, move: 6, domain: 'air' },
-  aa: { name: 'Antiaircraft Gun', cost: 5, attack: 0, defense: 0, move: 1, domain: 'land' },
-  bb: { name: 'Battleship', cost: 24, attack: 4, defense: 4, move: 2, domain: 'sea' },
-  cv: { name: 'Aircraft Carrier', cost: 18, attack: 1, defense: 3, move: 2, domain: 'sea' },
-  tr: { name: 'Transport', cost: 8, attack: 0, defense: 1, move: 2, domain: 'sea' },
-  sub: { name: 'Submarine', cost: 8, attack: 2, defense: 2, move: 2, domain: 'sea' },
-};
-export const IC_COST = 15;
-export const RESEARCH_DIE_COST = 5;
-export const NEUTRAL_PENALTY = 3;
-export const AXIS_ECONOMIC_TARGET = 84;
-// Weapons development table: die roll 1..6
-export const TECH_TABLE: Tech[] = ['jets', 'rockets', 'superSubs', 'longRange', 'industrial', 'heavyBombers'];
-export const TECH_NAME: Record<Tech, string> = {
-  jets: 'Jet Power', rockets: 'Rockets', superSubs: 'Super Submarines',
-  longRange: 'Long Range Aircraft', industrial: 'Industrial Technology', heavyBombers: 'Heavy Bombers',
-};
-// Casualty preference used for suggestions and the computer: cheapest and least useful first
-export const LOSS_ORDER: UnitType[] = ['tr', 'inf', 'arm', 'sub', 'ftr', 'cv', 'bmb', 'bb', 'aa'];
+export let SCN: Scenario;
+/** factions in turn order */
+export let TURN_ORDER: Power[];
+export let SIDE: Record<Power, Side>;
+export let CAPITAL: Record<Power, string>;
+export let UNITS: Record<UnitType, UnitSpec>;
+export let IC_COST: number;
+export let RESEARCH_DIE_COST: number;
+export let NEUTRAL_PENALTY: number;
+/** weapons development table: die roll 1..6 */
+export let TECH_TABLE: Tech[];
+/** casualty preference used for suggestions and the computer: cheapest and least useful first */
+export let LOSS_ORDER: UnitType[];
+
+/** make a scenario the active one: its rules, map and words */
+export function useScenario(id: string): Scenario {
+  const s = SCENARIOS[id];
+  if (!s) throw new Error(`Unknown scenario: ${id}`);
+  if (SCN === s) return s;
+  SCN = s;
+  TURN_ORDER = s.factions.map(f => f.id);
+  SIDE = Object.fromEntries(s.factions.map(f => [f.id, f.side]));
+  CAPITAL = Object.fromEntries(s.factions.map(f => [f.id, f.capital]));
+  UNITS = s.units;
+  IC_COST = s.icCost;
+  RESEARCH_DIE_COST = s.researchDieCost;
+  NEUTRAL_PENALTY = s.neutralPenalty;
+  TECH_TABLE = s.techTable;
+  LOSS_ORDER = s.lossOrder;
+  setMap(s.map);
+  addAll(s.locales);  // faction and unit ids may repeat between eras: the active era's names win
+  return s;
+}
+// every era's words are available (the new-game dialog lists them all); the active era's are loaded last, so they win
+for (const x of SCENARIO_LIST) addAll(x.locales);
+useScenario(DEFAULT_SCENARIO);
 
 export function cost(type: Buyable, tech: Tech[]): number {
   const base = type === 'ic' ? IC_COST : UNITS[type].cost;

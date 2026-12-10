@@ -22,7 +22,7 @@ Eras do not link into a campaign; each is complete on its own.
 
 ## Language
 
-- All text on screen comes from locale files: `src/locales/zh-Hant.json` first; `zh-Hans` and `en` later.
+- All text on screen comes from locale files: `src/locales/zh-Hant.json` and `src/locales/en.json`, plus each era's own; `zh-Hans` later.
 - Game data never holds display text, only IDs. Names are looked up by key: `place.nanyang` → 南陽, `unit.cavalry` → 騎兵, `faction.shu` → 蜀, `general.guanyu` → 關羽.
 - Numbers, dates and lists are formatted with `Intl` for the current locale.
 - The language is chosen in the Game menu and remembered; the default follows the browser, falling back to Traditional Chinese.
@@ -153,7 +153,7 @@ The Han 州: 司隸, 豫, 兗, 徐, 青, 冀, 幽, 并, 涼, 雍, 益, 荊, 揚,
 
 ## Plan
 
-1. **Engine around scenarios and locales.** Move every string to `zh-Hant`/`en` locale files and every era-specific rule into scenario data, with the current game as the first scenario. No change to play; the existing tests must keep passing.
+1. **Engine around scenarios and locales.** Move every string to `zh-Hant`/`en` locale files and every era-specific rule into scenario data, with the current game as the first scenario. No change to play; the existing tests must keep passing. **Done** (see [ARCHITECTURE.md](ARCHITECTURE.md)).
 2. **Spaces, regions and terrain.** Two-level map, terrain table, river and pass borders, special points, region bonuses; a map builder for China.
 3. **三國.** Map, factions, units, generals, sieges, river war, alliances, victory; computer player; balance. Then the inherited world-war scenario is removed. **First release.**
 4. **戰國七雄.** Seven factions, 合縱連橫 alliances, 變法 reforms, chariots.
