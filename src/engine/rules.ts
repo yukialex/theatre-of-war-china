@@ -1,13 +1,28 @@
 // The active scenario's rules. The bindings below are set by useScenario(); modules that import them
 // always see the current scenario's values (ES module live bindings).
 import type { Power, Side, UnitType, Buyable, Tech } from './types';
-import type { Scenario, UnitSpec } from './scenario';
+import type { Scenario, TerrainSpec, UnitSpec } from './scenario';
 import { SCENARIOS, SCENARIO_LIST, DEFAULT_SCENARIO } from '../scenarios';
-import { setMap } from './board';
+import { setMap, terrainOf, borderBetween } from './board';
 import { addAll } from '../i18n/i18n';
 import '../locales';
 
-export type { UnitSpec };
+export type { UnitSpec, TerrainSpec };
+
+/** terrain used when a scenario gives no table of its own */
+export const DEFAULT_TERRAIN: Record<string, TerrainSpec> = {
+  plain: { cost: 0, defense: 0 },
+  hills: { cost: 1, defense: 1 },
+  mountains: { cost: 2, defense: 2, cavalry: -1 },
+  marsh: { cost: 1, defense: 0, cavalry: -1 },
+  jungle: { cost: 1, defense: 1, cavalry: -1 },
+};
+/** defenders' bonus in the first round when every attacker came across a river (not at a ford) or a pass */
+export const BORDER_DEFENSE = { river: 1, pass: 2 };
+/** defenders' bonus in a space with a walled city */
+export const CITY_DEFENSE = 1;
+/** terrain bonuses never lift a hit number above this (a 6 always misses unless the unit already hit on 6) */
+export const BONUS_CAP = 5;
 
 export let SCN: Scenario;
 /** factions in turn order */
@@ -15,6 +30,7 @@ export let TURN_ORDER: Power[];
 export let SIDE: Record<Power, Side>;
 export let CAPITAL: Record<Power, string>;
 export let UNITS: Record<UnitType, UnitSpec>;
+export let TERRAIN: Record<string, TerrainSpec>;
 export let IC_COST: number;
 export let RESEARCH_DIE_COST: number;
 export let NEUTRAL_PENALTY: number;
@@ -33,6 +49,7 @@ export function useScenario(id: string): Scenario {
   SIDE = Object.fromEntries(s.factions.map(f => [f.id, f.side]));
   CAPITAL = Object.fromEntries(s.factions.map(f => [f.id, f.capital]));
   UNITS = s.units;
+  TERRAIN = s.terrain ?? DEFAULT_TERRAIN;
   IC_COST = s.icCost;
   RESEARCH_DIE_COST = s.researchDieCost;
   NEUTRAL_PENALTY = s.neutralPenalty;
@@ -61,6 +78,24 @@ export function defenseValue(type: UnitType, tech: Tech[]): number {
 export function moveValue(type: UnitType, tech: Tech[]): number {
   if (tech.includes('longRange')) { if (type === 'ftr') return 6; if (type === 'bmb') return 8; }
   return UNITS[type].move;
+}
+export const hasTag = (t: UnitType, tag: string) => !!UNITS[t].tags?.includes(tag);
+export const terrainSpec = (space: string): TerrainSpec => TERRAIN[terrainOf(space)] ?? DEFAULT_TERRAIN.plain;
+/** movement points a land unit spends to step into a space: 1, plus the space's terrain cost */
+export const stepCost = (to: string) => 1 + terrainSpec(to).cost;
+/** true if stepping from a to b crosses a river away from a ford, which ends land movement */
+export const riverStops = (a: string, b: string) => { const x = borderBetween(a, b); return x?.kind === 'river' && !x.ford; };
+/**
+ * Movement points for a land path. A unit that has not moved yet may always take one step,
+ * whatever it costs: rough terrain slows armies but never stops them dead.
+ */
+export function landPathCost(path: string[]): number {
+  return path.reduce((a, t) => a + stepCost(t), 0);
+}
+/** a hit number raised by a bonus, never above BONUS_CAP unless it already was, never below 1 for a unit that can hit */
+export function withBonus(need: number, bonus: number): number {
+  if (need <= 0 || !bonus) return need;
+  return Math.max(1, Math.min(need + bonus, Math.max(need, BONUS_CAP)));
 }
 export const isLand = (t: UnitType) => UNITS[t].domain === 'land';
 export const isAir = (t: UnitType) => UNITS[t].domain === 'air';

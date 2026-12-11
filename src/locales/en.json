@@ -2,7 +2,6 @@
   "app.title": "Theatre of War - China",
   "list.sep": ", ",
   "count": "{n} {unit}",
-
   "ui.undo": "Undo",
   "ui.undoTitle": "Undo your last move (Ctrl+Z)",
   "ui.rules": "Rules",
@@ -38,11 +37,9 @@
   "ui.aiStuck": "The computer could not find a move. Play this phase by hand, then resume it from the side panel.",
   "ui.victory": "{side} victory",
   "ui.individualWinner": "Individual winner",
-
   "ui.why.yours": "{where} is already yours. Move units into your own territory in non-combat movement.",
   "ui.why.ally": "{where} belongs to your ally, {ally}. Allies never attack each other; you can move there in non-combat movement.",
   "ui.why.reach": "{where} is out of reach for these units this turn.",
-
   "ui.buy.title": "Develop weapons & buy units",
   "ui.buy.capitalLost": "Your capital is occupied: you cannot buy anything until it is liberated.",
   "ui.buy.researchDice": "Research dice",
@@ -50,25 +47,28 @@
   "ui.buy.roll": "Roll {n} for {cost}",
   "ui.buy.spent": "Spent {spent} · left {left}",
   "ui.buy.done": "Done → combat movement",
-
   "ui.move.combat": "Combat movement",
   "ui.move.nonCombat": "Non-combat movement",
   "ui.move.combatHelp": "Drag pieces into enemy territory or enemy-held sea zones to attack. Load transports by dragging land units onto a sea zone with your transport; then sail and land them in enemy territory.",
   "ui.move.nonCombatHelp": "Move units that did not fight into friendly spaces. Planes that fought must now fly to a friendly landing place (fighters may land on a carrier).",
-  "ui.move.stranded": { "one": "<b>1 plane still needs a landing place</b> ({where}); it crashes if left there.", "other": "<b>{n} planes still need a landing place</b> ({where}); they crash if left there." },
+  "ui.move.stranded": {
+    "one": "<b>1 plane still needs a landing place</b> ({where}); it crashes if left there.",
+    "other": "<b>{n} planes still need a landing place</b> ({where}); they crash if left there."
+  },
   "ui.move.doneCombat": "Done → resolve combat",
   "ui.move.doneNonCombat": "Done → place new units",
-
   "ui.sel.none": "Tap a space with your pieces, or drag a piece.",
   "ui.sel.ready": "{n} ready",
   "ui.sel.aboard": "Aboard transports: {list}",
   "ui.sel.selected": "Selected",
   "ui.sel.unload": "Unload these",
   "ui.sel.sbr": "Strategic bombing raid on factories",
-  "ui.sel.dests": { "one": "1 legal destination glows gold: tap it or drop the piece there.", "other": "{n} legal destinations glow gold: tap one or drop the piece there." },
+  "ui.sel.dests": {
+    "one": "1 legal destination glows gold: tap it or drop the piece there.",
+    "other": "{n} legal destinations glow gold: tap one or drop the piece there."
+  },
   "ui.sel.noDest": "No legal destination for this group.",
   "ui.sel.howMany": "Choose how many of each to move.",
-
   "ui.combat.title": "Combat",
   "ui.combat.none": "No battles this turn.",
   "ui.combat.kind.land": "Battle",
@@ -81,14 +81,12 @@
   "ui.combat.fight": "Fight",
   "ui.combat.rocket": "Rocket attack",
   "ui.combat.done": "Done → non-combat movement",
-
   "ui.place.title": "Place new units",
   "ui.place.help": "Choose a unit, then a green space: a territory with your factory held since the start of the turn, or a sea zone next to one. New factories place up to the territory's value each turn.",
   "ui.place.nothing": "Nothing left to place.",
   "ui.place.collect": "Ending the turn collects {cost}.",
   "ui.place.lost": "Units not placed are lost.",
   "ui.place.end": "End turn",
-
   "ui.ai.paused": "Paused.",
   "ui.ai.playing": "Playing its turn…",
   "ui.ai.pause": "Pause",
@@ -97,7 +95,6 @@
   "ui.ai.normal": "Normal speed",
   "ui.ai.deciding": "{who} (computer) is deciding…",
   "ui.ai.rolling": "{who} (computer) is rolling…",
-
   "ui.info.title": "Space",
   "ui.info.help": "Tap any territory or sea zone to see what is there. Ctrl + scroll or the + − buttons zoom; drag the board to pan.",
   "ui.info.sea": "Sea zone",
@@ -106,24 +103,27 @@
   "ui.info.icNew": "new industrial complex",
   "ui.info.neutral": "Neutral",
   "ui.info.neutralViolated": "Neutral (violated)",
-  "ui.info.piece": { "one": "{who} {unit}", "other": "{who} {unit} ×{n}" },
-  "ui.info.pieceAboard": { "one": "{who} {unit} (aboard)", "other": "{who} {unit} ×{n} (aboard)" },
+  "ui.info.piece": {
+    "one": "{who} {unit}",
+    "other": "{who} {unit} ×{n}"
+  },
+  "ui.info.pieceAboard": {
+    "one": "{who} {unit} (aboard)",
+    "other": "{who} {unit} ×{n} (aboard)"
+  },
   "ui.info.empty": "No pieces.",
   "ui.info.next": "Next to: {list}",
-
   "ui.turn.ai": "{who} (computer) is playing.",
   "ui.turn.yours": "Your turn: {who}, round {n}.",
   "ui.turn.pass": "Round {n}. Pass the device to the {who} player.",
   "ui.turn.summary": "Treasury {bank} · production {n}",
   "ui.turn.start": "Start turn",
-
   "ui.menu.where": "{era} · {where}. This game saves itself after every move.",
   "ui.menu.save": "Save game…",
   "ui.menu.load": "Load game…",
   "ui.menu.new": "New game…",
   "ui.menu.soundOn": "Sound: on",
   "ui.menu.soundOff": "Sound: off",
-
   "ui.save.title": "Save game",
   "ui.save.name": "Name",
   "ui.save.browser": "Save in this browser",
@@ -131,7 +131,6 @@
   "ui.save.help": "A save file can be opened later on any device with <b>Load game → Open a save file</b>.",
   "ui.save.inBrowser": "Saved in this browser",
   "ui.save.done": "Game saved in this browser.",
-
   "ui.load.title": "Load game",
   "ui.load.last": "Last game played",
   "ui.load.none": "No saved games in this browser yet.",
@@ -142,7 +141,6 @@
   "ui.load.deleteNamed": "Delete {name}",
   "ui.load.confirmDelete": "Delete the save \"{name}\"?",
   "ui.load.loaded": "Loaded: {name}",
-
   "ui.new.era": "Era",
   "ui.new.readRules": "Read the rules.",
   "ui.new.continue": "Continue your last game",
@@ -152,7 +150,6 @@
   "ui.new.options": "Optional rules",
   "ui.new.startNew": "Start a new game",
   "ui.new.replaces": "Starting a new game replaces the game in progress. Save it first if you want to come back to it.",
-
   "battle.attacker": "Attacker",
   "battle.defender": "Defender",
   "battle.tapGold": "Tap the pieces outlined in gold.",
@@ -178,14 +175,22 @@
   "battle.help": "Each piece rolls one die and hits on its column number or less. Hits are simultaneous: units hit by the attacker sit on the casualty line and still fire back this round.",
   "battle.raidAa": "The AA gun fires once at each bomber, then each surviving bomber rolls for damage.",
   "battle.raidNoAa": "No AA gun defends the factories.",
-  "battle.aaNote": { "one": "The AA gun in the territory fires once at each attacking plane before the battle.", "other": "AA guns in the territory fire once at each attacking plane before the battle." },
+  "battle.aaNote": {
+    "one": "The AA gun in the territory fires once at each attacking plane before the battle.",
+    "other": "AA guns in the territory fire once at each attacking plane before the battle."
+  },
   "battle.lossLine": "Casualty line",
   "battle.empty": "empty",
   "battle.diceWaiting": "The dice are waiting.",
-
   "dice.summary": "{label}: {summary}",
-  "dice.hits": { "one": "1 hit", "other": "{n} hits" },
-  "dice.sixes": { "one": "1 six", "other": "{n} sixes" },
+  "dice.hits": {
+    "one": "1 hit",
+    "other": "{n} hits"
+  },
+  "dice.sixes": {
+    "one": "1 six",
+    "other": "{n} sixes"
+  },
   "dice.total": "total {n}",
   "dice.title": "Rolled {v}",
   "dice.titleHit": "Rolled {v}, needed {need} or less: hit",
@@ -199,18 +204,24 @@
   "dice.bombing": "Bombing damage",
   "dice.attackerFires": "Attacker fires",
   "dice.defenderFires": "Defender fires",
-
-  "ev.researchRoll": { "one": "{who} rolls 1 research die", "other": "{who} rolls {n} research dice" },
+  "ev.researchRoll": {
+    "one": "{who} rolls 1 research die",
+    "other": "{who} rolls {n} research dice"
+  },
   "ev.rollIn": "{roll} in {where}",
   "ev.bombing": "Bombing {where}",
-
-  "decision.casualties": { "one": "{who} chooses 1 casualty", "other": "{who} chooses {n} casualties" },
+  "decision.casualties": {
+    "one": "{who} chooses 1 casualty",
+    "other": "{who} chooses {n} casualties"
+  },
   "decision.retreat": "{who} decides whether to retreat",
   "decision.subWithdraw": "{who} decides whether submarines withdraw",
-  "note.aa": { "one": "AA guns shot down 1 plane. Choose which.", "other": "AA guns shot down {n} planes. Choose which." },
+  "note.aa": {
+    "one": "AA guns shot down 1 plane. Choose which.",
+    "other": "AA guns shot down {n} planes. Choose which."
+  },
   "note.mark": "They still fire back this round.",
   "note.remove": "They are removed at once.",
-
   "phase.research": "Weapons development",
   "phase.purchase": "Buy units",
   "phase.combatMove": "Combat movement",
@@ -219,14 +230,12 @@
   "phase.place": "Place units",
   "phase.gameOver": "Game over",
   "phase.turn": "New turn",
-
   "lost.destroyed": "{who} {unit} destroyed",
   "lost.shotDown": "{who} {unit} shot down by AA",
   "lost.noCarrier": "{who} {unit} lost with no carrier to land on",
   "lost.crash": "{who} {unit} crashes: no friendly landing place in {where}",
   "lost.lostAtSea": "{who} {unit} is lost at sea in {where}",
   "lost.noRoom": "{who} {unit} is lost at sea in {where}: no room on a carrier",
-
   "log.researchFail": "{who} spends {cost} on research: no breakthrough.",
   "log.tech": "{who} develops {tech}!",
   "log.neutral": "{who} violates the neutrality of {where} and pays {cost}.",
@@ -254,7 +263,6 @@
   "log.noIncome": "{who} collects nothing: its capital is occupied.",
   "log.outOfWar": "{who} is out of the war.",
   "log.victory": "VICTORY for the {side}: {reason}",
-
   "err.warOver": "The war is over.",
   "err.decisionWaiting": "A battle decision is waiting: {what}",
   "err.unknownUnit": "Unknown unit.",
@@ -347,7 +355,6 @@
   "err.placeShipsEnemy": "That sea zone holds enemy units.",
   "err.placeWhere": "Place units in a territory where you have had an industrial complex since the start of your turn (with production left).",
   "err.placeAaOne": "Only one AA gun per territory.",
-
   "save.notOurs": "This is not a Theatre of War - China save file.",
   "save.newer": "This save file comes from a newer version of the game.",
   "save.damaged": "The save file is damaged.",
@@ -355,10 +362,24 @@
   "save.full": "The browser has no room left to save. Delete an old save, or download this one as a file.",
   "save.unreadable": "That file could not be read as a save file.",
   "save.unopenable": "That file could not be opened.",
-
   "rules.col.unit": "Unit",
   "rules.col.cost": "Cost",
   "rules.col.attack": "Attack",
   "rules.col.defense": "Defence",
-  "rules.col.move": "Move"
+  "rules.col.move": "Move",
+  "err.tooFarTerrain": "{unit} cannot move that far: rough terrain costs extra movement.",
+  "err.riverStops": "Crossing the river into {where} ends the move; stop there.",
+  "rules.col.terrain": "Terrain",
+  "rules.col.moveCost": "Extra movement",
+  "rules.col.defBonus": "Defender bonus",
+  "rules.col.cavalry": "Cavalry attacking",
+  "terrain.plain": "Plain",
+  "terrain.hills": "Hills",
+  "terrain.mountains": "Mountains",
+  "terrain.marsh": "Marsh",
+  "terrain.jungle": "Jungle",
+  "rules.terrain.title": "Terrain, rivers and passes",
+  "rules.terrain.body": "<p>Each space has a terrain. Stepping into a space costs 1 movement plus the terrain's extra cost, but a unit that has not moved yet can always take one step.</p><p>Crossing a river ends a land move, except at a ford. A pass (關) is the only road through a mountain border.</p><p>In a land battle the defenders' hit numbers rise by the terrain bonus, by {city} for a walled city, and in the first round by {river} if every attacker crossed a river or {pass} if every attacker came through a pass. Bonuses never lift a hit number above {cap}.</p><p>Holding every space of a region adds its bonus to production.</p>",
+  "rules.col.region": "Region",
+  "rules.col.regionBonus": "Bonus"
 }

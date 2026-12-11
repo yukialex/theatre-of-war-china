@@ -2,7 +2,6 @@
   "app.title": "戰爭舞台 - 中國",
   "list.sep": "、",
   "count": "{n} {unit}",
-
   "ui.undo": "復原",
   "ui.undoTitle": "撤回上一步（Ctrl+Z）",
   "ui.rules": "規則",
@@ -38,11 +37,9 @@
   "ui.aiStuck": "電腦找不到可走的一步。請手動完成這個階段，再從側欄讓電腦繼續。",
   "ui.victory": "{side}勝利",
   "ui.individualWinner": "個人勝者",
-
   "ui.why.yours": "{where}已經是你的了。要移入己方領土，請在調動階段進行。",
   "ui.why.ally": "{where}屬於你的盟友{ally}。盟友之間不會互相攻擊；你可以在調動階段移入。",
   "ui.why.reach": "這些部隊本回合到不了{where}。",
-
   "ui.buy.title": "研發武器與徵兵",
   "ui.buy.capitalLost": "你的首都已被佔領：收復之前不能購買任何東西。",
   "ui.buy.researchDice": "研發骰",
@@ -50,7 +47,6 @@
   "ui.buy.roll": "擲 {n} 顆，花費 {cost}",
   "ui.buy.spent": "已花 {spent} · 剩餘 {left}",
   "ui.buy.done": "完成 → 進軍",
-
   "ui.move.combat": "進軍",
   "ui.move.nonCombat": "調動",
   "ui.move.combatHelp": "把棋子拖進敵方領土或有敵艦的海域即可發動攻擊。把陸軍拖到有己方運輸艦的海域即可登船，再航行到敵方領土登陸。",
@@ -58,7 +54,6 @@
   "ui.move.stranded": "<b>還有 {n} 架飛機需要降落地點</b>（{where}）；留在原地會墜毀。",
   "ui.move.doneCombat": "完成 → 交戰",
   "ui.move.doneNonCombat": "完成 → 部署新部隊",
-
   "ui.sel.none": "點選有你棋子的地區，或直接拖動棋子。",
   "ui.sel.ready": "{n} 個可動",
   "ui.sel.aboard": "船上：{list}",
@@ -68,7 +63,6 @@
   "ui.sel.dests": "{n} 個可去的地方亮起金色：點選其一，或把棋子放上去。",
   "ui.sel.noDest": "這組部隊沒有可去的地方。",
   "ui.sel.howMany": "選擇每種要移動多少個。",
-
   "ui.combat.title": "交戰",
   "ui.combat.none": "本回合沒有戰鬥。",
   "ui.combat.kind.land": "陸戰",
@@ -81,14 +75,12 @@
   "ui.combat.fight": "開戰",
   "ui.combat.rocket": "火箭攻擊",
   "ui.combat.done": "完成 → 調動",
-
   "ui.place.title": "部署新部隊",
   "ui.place.help": "先選一種部隊，再點一個綠色地區：回合開始時已由你控制、且有你工業區的領土，或與之相鄰的海域。新建的工業區每回合最多部署該領土產值數量的部隊。",
   "ui.place.nothing": "沒有待部署的部隊。",
   "ui.place.collect": "結束回合將收入 {cost}。",
   "ui.place.lost": "未部署的部隊將會失去。",
   "ui.place.end": "結束回合",
-
   "ui.ai.paused": "已暫停。",
   "ui.ai.playing": "正在行動……",
   "ui.ai.pause": "暫停",
@@ -97,7 +89,6 @@
   "ui.ai.normal": "正常速度",
   "ui.ai.deciding": "{who}（電腦）正在決定……",
   "ui.ai.rolling": "{who}（電腦）正在擲骰……",
-
   "ui.info.title": "地區",
   "ui.info.help": "點選任何領土或海域，查看那裡有什麼。用 Ctrl + 滾輪或 + − 按鈕縮放；拖動地圖可移動視野。",
   "ui.info.sea": "海域",
@@ -110,20 +101,17 @@
   "ui.info.pieceAboard": "{who}{unit} ×{n}（在船上）",
   "ui.info.empty": "沒有棋子。",
   "ui.info.next": "相鄰：{list}",
-
   "ui.turn.ai": "{who}（電腦）正在行動。",
   "ui.turn.yours": "輪到你了：{who}，第 {n} 回合。",
   "ui.turn.pass": "第 {n} 回合。請把裝置交給{who}的玩家。",
   "ui.turn.summary": "國庫 {bank} · 產值 {n}",
   "ui.turn.start": "開始回合",
-
   "ui.menu.where": "{era} · {where}。每一步之後遊戲都會自動存檔。",
   "ui.menu.save": "儲存遊戲……",
   "ui.menu.load": "載入遊戲……",
   "ui.menu.new": "新遊戲……",
   "ui.menu.soundOn": "音效：開",
   "ui.menu.soundOff": "音效：關",
-
   "ui.save.title": "儲存遊戲",
   "ui.save.name": "名稱",
   "ui.save.browser": "存在這個瀏覽器",
@@ -131,7 +119,6 @@
   "ui.save.help": "存檔可以之後在任何裝置上，用<b>載入遊戲 → 開啟存檔</b>打開。",
   "ui.save.inBrowser": "存在這個瀏覽器的遊戲",
   "ui.save.done": "遊戲已存在這個瀏覽器。",
-
   "ui.load.title": "載入遊戲",
   "ui.load.last": "上一局",
   "ui.load.none": "這個瀏覽器還沒有存檔。",
@@ -142,7 +129,6 @@
   "ui.load.deleteNamed": "刪除 {name}",
   "ui.load.confirmDelete": "要刪除存檔「{name}」嗎？",
   "ui.load.loaded": "已載入：{name}",
-
   "ui.new.era": "時代",
   "ui.new.readRules": "閱讀規則。",
   "ui.new.continue": "繼續上一局",
@@ -152,7 +138,6 @@
   "ui.new.options": "選用規則",
   "ui.new.startNew": "開始新遊戲",
   "ui.new.replaces": "開始新遊戲會取代進行中的遊戲。想之後回來繼續，請先存檔。",
-
   "battle.attacker": "攻方",
   "battle.defender": "守方",
   "battle.tapGold": "點選金框標出的棋子。",
@@ -182,7 +167,6 @@
   "battle.lossLine": "傷亡線",
   "battle.empty": "空",
   "battle.diceWaiting": "骰子已就緒。",
-
   "dice.summary": "{label}：{summary}",
   "dice.hits": "命中 {n}",
   "dice.sixes": "六點 {n} 個",
@@ -199,18 +183,15 @@
   "dice.bombing": "轟炸破壞",
   "dice.attackerFires": "攻方開火",
   "dice.defenderFires": "守方開火",
-
   "ev.researchRoll": "{who}擲 {n} 顆研發骰",
   "ev.rollIn": "{where}：{roll}",
   "ev.bombing": "轟炸{where}",
-
   "decision.casualties": "{who}選擇 {n} 個傷亡",
   "decision.retreat": "{who}決定是否撤退",
   "decision.subWithdraw": "{who}決定潛艇是否撤出",
   "note.aa": "防空炮擊落了 {n} 架飛機。請選擇是哪幾架。",
   "note.mark": "它們本輪仍會還擊。",
   "note.remove": "它們立即移除。",
-
   "phase.research": "武器研發",
   "phase.purchase": "徵兵",
   "phase.combatMove": "進軍",
@@ -219,14 +200,12 @@
   "phase.place": "部署",
   "phase.gameOver": "遊戲結束",
   "phase.turn": "新回合",
-
   "lost.destroyed": "{who}的{unit}被消滅",
   "lost.shotDown": "{who}的{unit}被防空炮擊落",
   "lost.noCarrier": "{who}的{unit}沒有航空母艦可降落而損失",
   "lost.crash": "{who}的{unit}墜毀：{where}沒有己方降落地點",
   "lost.lostAtSea": "{who}的{unit}在{where}墜海",
   "lost.noRoom": "{who}的{unit}在{where}墜海：航空母艦沒有空位",
-
   "log.researchFail": "{who}花 {cost} 研發：沒有突破。",
   "log.tech": "{who}研發出{tech}！",
   "log.neutral": "{who}侵犯{where}的中立，支付 {cost}。",
@@ -254,7 +233,6 @@
   "log.noIncome": "{who}沒有收入：首都被佔領。",
   "log.outOfWar": "{who}已退出戰爭。",
   "log.victory": "{side}勝利：{reason}",
-
   "err.warOver": "戰爭已經結束。",
   "err.decisionWaiting": "有一個戰鬥決定在等待：{what}",
   "err.unknownUnit": "未知的部隊。",
@@ -347,7 +325,6 @@
   "err.placeShipsEnemy": "那個海域有敵軍。",
   "err.placeWhere": "部隊要放在回合開始時已有你工業區的領土（且還有產能）。",
   "err.placeAaOne": "每塊領土只能有一門防空炮。",
-
   "save.notOurs": "這不是「戰爭舞台 - 中國」的存檔。",
   "save.newer": "這個存檔來自較新版本的遊戲。",
   "save.damaged": "存檔已損壞。",
@@ -355,10 +332,24 @@
   "save.full": "瀏覽器已沒有空間存檔。請刪除舊存檔，或把這一局下載成檔案。",
   "save.unreadable": "無法把這個檔案讀成存檔。",
   "save.unopenable": "無法打開這個檔案。",
-
   "rules.col.unit": "部隊",
   "rules.col.cost": "價格",
   "rules.col.attack": "攻擊",
   "rules.col.defense": "防守",
-  "rules.col.move": "移動"
+  "rules.col.move": "移動",
+  "err.tooFarTerrain": "{unit}走不了那麼遠：崎嶇地形要多花移動力。",
+  "err.riverStops": "渡河進入{where}後必須停下。",
+  "rules.col.terrain": "地形",
+  "rules.col.moveCost": "額外移動",
+  "rules.col.defBonus": "守方加成",
+  "rules.col.cavalry": "騎兵進攻",
+  "terrain.plain": "平原",
+  "terrain.hills": "丘陵",
+  "terrain.mountains": "山地",
+  "terrain.marsh": "沼澤",
+  "terrain.jungle": "叢林",
+  "rules.terrain.title": "地形、河流與關隘",
+  "rules.terrain.body": "<p>每個地區都有地形。進入一個地區要花 1 點移動力，再加上地形的額外消耗；不過還沒移動過的部隊總能走一步。</p><p>陸軍渡河後必須停下，在渡口過河則不受限。關隘是穿過山脈邊界的唯一通道。</p><p>陸戰中，守方的命中值加上地形加成；有城池再加 {city}；第一輪若所有攻方都是渡河而來，再加 {river}，都是破關而來則加 {pass}。加成後的命中值不會超過 {cap}。</p><p>佔有一州全部郡，產值加上該州的加成。</p>",
+  "rules.col.region": "州",
+  "rules.col.regionBonus": "加成"
 }

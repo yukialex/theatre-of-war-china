@@ -1,6 +1,7 @@
 // The in-game rules guide. Each scenario lists its sections; the words are in its locale files as
 // 'rules.<id>.title' and 'rules.<id>.body'. The units and weapons sections also get tables built from the rules.
-import { SCN, UNITS, TECH_TABLE, IC_COST, RESEARCH_DIE_COST, NEUTRAL_PENALTY, TURN_ORDER } from '../engine/rules';
+import { SCN, UNITS, TECH_TABLE, IC_COST, RESEARCH_DIE_COST, NEUTRAL_PENALTY, TURN_ORDER, TERRAIN, BORDER_DEFENSE, CITY_DEFENSE, BONUS_CAP } from '../engine/rules';
+import { MAP } from '../engine/board';
 import type { UnitType } from '../engine/types';
 import { pieceIcon } from './pieces';
 import { t } from '../i18n/i18n';
@@ -9,7 +10,9 @@ import { uname, techName } from './names';
 const esc = (s: string) => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]!));
 
 /** numbers the rules text may quote */
-const params = () => ({ icCost: IC_COST, researchCost: RESEARCH_DIE_COST, neutralCost: NEUTRAL_PENALTY });
+const params = () => ({ icCost: IC_COST, researchCost: RESEARCH_DIE_COST, neutralCost: NEUTRAL_PENALTY,
+  city: '+' + CITY_DEFENSE, river: '+' + BORDER_DEFENSE.river, pass: '+' + BORDER_DEFENSE.pass, cap: BONUS_CAP });
+const signed = (n: number) => n > 0 ? '+' + n : n < 0 ? '−' + -n : '–';
 
 function unitTable(): string {
   const who = TURN_ORDER[TURN_ORDER.length - 1];
@@ -23,11 +26,22 @@ function techTable(): string {
   return `<table class="rt">${TECH_TABLE.map((x, i) => `<tr><td>${i + 1}</td><td><b>${esc(techName(x))}</b></td><td>${esc(t('tech.' + x + '.text'))}</td></tr>`).join('')}</table>`;
 }
 
+function terrainTable(): string {
+  const th = (k: string) => `<th>${esc(t(k))}</th>`;
+  let h = `<table class="rt"><tr>${th('rules.col.terrain')}${th('rules.col.moveCost')}${th('rules.col.defBonus')}${th('rules.col.cavalry')}</tr>
+    ${Object.entries(TERRAIN).map(([k, v]) => `<tr><td><b>${esc(t('terrain.' + k))}</b></td><td>${signed(v.cost)}</td><td>${signed(v.defense)}</td><td>${signed(v.cavalry ?? 0)}</td></tr>`).join('')}</table>`;
+  const regions = MAP.regions ?? [];
+  if (regions.length) h += `<table class="rt"><tr>${th('rules.col.region')}${th('rules.col.regionBonus')}</tr>
+    ${regions.map(r => `<tr><td>${esc(t('region.' + r.id, { fallback: r.name }))}</td><td>+${r.bonus}</td></tr>`).join('')}</table>`;
+  return h;
+}
+
 function sectionHtml(id: string): string {
   // section bodies are this project's own text, with simple markup (<p>, <ul>, <b>)
   let h = t(`rules.${id}.body`, params());
   if (id === 'units') h += unitTable();
   if (id === 'tech') h += techTable();
+  if (id === 'terrain') h += terrainTable();
   return h;
 }
 

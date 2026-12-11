@@ -2,8 +2,9 @@ import type { Battle, Buyable, Command, Decision, DiceRoll, GameEvent, GameState
 import {
   SCN, TURN_ORDER, SIDE, CAPITAL, UNITS, RESEARCH_DIE_COST, NEUTRAL_PENALTY, TECH_TABLE,
   LOSS_ORDER, cost, attackValue, defenseValue, moveValue, isLand, isAir, isSea, cargoFits, useScenario,
+  landPathCost, riverStops, withBonus, terrainSpec, hasTag, BORDER_DEFENSE, CITY_DEFENSE,
 } from './rules';
-import { TERRITORY, isZone, isTerritory, landNeighbors, seaNeighbors, coastOf, allNeighbors, canalBetween, placeMsg, canalMsg } from './board';
+import { TERRITORY, isZone, isTerritory, borderBetween, hasPoint, landNeighbors, seaNeighbors, coastOf, allNeighbors, canalBetween, placeMsg, canalMsg } from './board';
 import { nationalProduction } from './setup';
 import { m, type Msg, type Param } from '../i18n/i18n';
 
@@ -193,11 +194,17 @@ function move(c: Ctx, p: Power, ids: number[], path: string[], sbr: boolean) {
 function moveLand(c: Ctx, p: Power, us: Unit[], start: string, path: string[], combat: boolean) {
   const s = c.s;
   let prev = start;
-  for (const t of path) { if (!landNeighbors(prev).has(t)) fail('notLandBorder', { a: name(prev), b: name(t) }); prev = t; }
+  path.forEach((t, k) => {
+    if (!landNeighbors(prev).has(t)) fail('notLandBorder', { a: name(prev), b: name(t) });
+    if (k < path.length - 1 && riverStops(prev, t)) fail('riverStops', { where: name(t) });
+    prev = t;
+  });
+  const pathCost = landPathCost(path);
   for (const u of us) {
     if (u.cargoDone) fail('cargoMoved');
     if (!combat && u.phaseMoved === 'combat') fail('movedInCombat');
-    if (moveValue(u.type, s.tech[p]) - u.moved < path.length) fail('tooFar', { unit: U(u.type) });
+    const left = moveValue(u.type, s.tech[p]) - u.moved;
+    if (left < pathCost && !(u.moved === 0 && path.length === 1)) fail(pathCost > path.length ? 'tooFarTerrain' : 'tooFar', { unit: U(u.type) });
     if (u.type === 'aa' && combat) fail('aaNoCombat');
   }
   if (combat) {
@@ -220,7 +227,7 @@ function moveLand(c: Ctx, p: Power, us: Unit[], start: string, path: string[], c
     }
   }
   const from = path.length > 1 ? path[path.length - 2] : start;
-  for (const u of us) { u.at = path[path.length - 1]; u.moved += path.length; u.from = from; u.phaseMoved = combat ? 'combat' : 'noncombat'; }
+  for (const u of us) { u.at = path[path.length - 1]; u.moved += pathCost; u.from = from; u.phaseMoved = combat ? 'combat' : 'noncombat'; }
 }
 
 function moveSea(c: Ctx, p: Power, us: Unit[], start: string, path: string[], combat: boolean) {
@@ -468,8 +475,11 @@ function rollFor(c: Ctx, b: Battle, who: 'attacker' | 'defender', units: Unit[],
   let hits = 0, subHits = 0;
   for (const u of units) {
     const tech = s.tech[u.owner];
-    const need = who === 'attacker' ? attackValue(u.type, tech) : defenseValue(u.type, tech);
-    if (need <= 0) continue;
+    const base = who === 'attacker' ? attackValue(u.type, tech) : defenseValue(u.type, tech);
+    if (base <= 0) continue;
+    const need = b.kind !== 'land' ? base
+      : who === 'defender' ? withBonus(base, isLand(u.type) ? defenseBonus(s, b) : 0)
+      : withBonus(base, hasTag(u.type, 'cavalry') ? terrainSpec(b.at).cavalry ?? 0 : 0);
     const n = who === 'attacker' && u.type === 'bmb' && tech.includes('heavyBombers') ? 3 : 1;
     for (let k = 0; k < n; k++) {
       const v = roll(s), hit = v <= need;
@@ -479,6 +489,22 @@ function rollFor(c: Ctx, b: Battle, who: 'attacker' | 'defender', units: Unit[],
   }
   if (dr.dice.length) { b.rolls.push(dr); c.ev.push({ kind: 'dice', msg: m('ev.rollIn', { roll: label, where: name(b.at) }), roll: dr, battle: b.id }); }
   return { hits, subHits };
+}
+
+/**
+ * Bonus to defending land units' hit numbers in a land battle: the space's terrain and walled city,
+ * and in the first round a river or pass that every attacking land unit came across.
+ */
+export function defenseBonus(s: GameState, b: Pick<Battle, 'at' | 'attacker' | 'round'>): number {
+  let bonus = terrainSpec(b.at).defense + (hasPoint(b.at, 'city') ? CITY_DEFENSE : 0);
+  if (b.round <= 1) {
+    const att = s.units.filter(u => u.at === b.at && u.owner === b.attacker && isLand(u.type) && !u.onTransport);
+    if (att.length) bonus += Math.min(...att.map(u => {
+      const x = u.amphibious || !u.from ? undefined : borderBetween(u.from, b.at);
+      return !x ? 0 : x.kind === 'pass' ? BORDER_DEFENSE.pass : x.ford ? 0 : BORDER_DEFENSE.river;
+    }));
+  }
+  return bonus;
 }
 
 function stepOnce(c: Ctx, b: Battle) {

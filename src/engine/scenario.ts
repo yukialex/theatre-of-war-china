@@ -4,7 +4,14 @@ import type { Msg, Lang, Table } from '../i18n/i18n';
 import type { GameState, Options, Power, Side, Tech, UnitType } from './types';
 import type { MapData } from './board';
 
-export interface UnitSpec { cost: number; attack: number; defense: number; move: number; domain: 'land' | 'air' | 'sea' }
+export interface UnitSpec {
+  cost: number; attack: number; defense: number; move: number; domain: 'land' | 'air' | 'sea';
+  /** abilities: 'cavalry' (slowed and weaker in rough terrain) */
+  tags?: string[];
+}
+
+/** what a kind of terrain does: extra movement to enter it, bonus to defenders' dice, change to attacking cavalry */
+export interface TerrainSpec { cost: number; defense: number; cavalry?: number }
 
 export interface Faction {
   id: Power;
@@ -26,6 +33,8 @@ export interface Scenario {
   sides: Side[];
   map: MapData;
   units: Record<UnitType, UnitSpec>;
+  /** the terrain table; the engine's DEFAULT_TERRAIN when absent */
+  terrain?: Record<string, TerrainSpec>;
   /** one-letter codes used in the set-up strings */
   codes: Record<string, UnitType>;
   /** order in which pieces are lost when the computer or "cheapest first" chooses */
