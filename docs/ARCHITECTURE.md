@@ -17,6 +17,9 @@ src/scenarios/
     index.ts           the Scenario: factions (turn order, side, capital, colours, set-up), units, unit codes,
                        loss order, weapons table, costs, optional rules, victory check, status line
     map.json           the map (built by tools/build-map.mjs)
+  sanguo/
+    map.json           the 三國 map (built by tools/build-map-sanguo.mjs); the era itself comes in step 3
+    places.json        names of its 郡, 州, cities, passes, fords and waters in each language
     pieces.ts          piece silhouettes
     locales/en.json    this era's words: factions, sides, units, weapons, money, places, rules guide,
     locales/zh-Hant.json   new-game text (era.<id>.*) and optional rules
@@ -26,7 +29,20 @@ The `Scenario` interface is in `src/engine/scenario.ts`. `useScenario(id)` (in `
 
 Faction ids must be unique across eras (the new-game dialog shows every era's factions, and their colours and names are found by id).
 
-The movement and combat rules in `src/engine/game.ts` are still those of the inherited game (transports, carriers, submarines, AA guns, strategic bombing). They are shared by every era for now; steps 2 and 3 split them into a common core and per-era rule modules (terrain, sieges, generals, river warfare) as 三國 needs them.
+The movement and combat rules in `src/engine/game.ts` are still mostly those of the inherited game (transports, carriers, submarines, AA guns, strategic bombing). They are shared by every era for now; step 3 splits them into a common core and per-era rule modules (sieges, generals, river warfare) as 三國 needs them.
+
+### Map features (step 2)
+
+A map can give more than spaces and links; all of it is optional, and a map without it (the 1942 map) plays as before.
+
+- **Terrain:** `territory.terrain` is a key of the era's terrain table (`Scenario.terrain`, or `DEFAULT_TERRAIN` in `rules.ts`: plain, hills, mountains, marsh, jungle). Each kind has an extra movement cost, a defender bonus and a change to attacking cavalry (units tagged `cavalry` in `UnitSpec.tags`).
+- **Movement:** a land step costs 1 plus the terrain cost of the space entered. A unit that has not moved yet may always take one step. Crossing a river border away from a ford must be the last step.
+- **Borders:** `map.borders` marks land links as `river` (with `ford: true` for an easy crossing) or `pass`. A border that cannot be crossed at all, such as the 長江 away from its fords or a mountain ridge, is simply not a land link; armies cross it by boat.
+- **Battle:** defending land units add the terrain bonus and `CITY_DEFENSE` for a walled city every round, and in the first round `BORDER_DEFENSE.river` or `.pass` if every attacking land unit came across that border (`defenseBonus()` in `game.ts`). Bonuses never lift a hit number above `BONUS_CAP` (5).
+- **Regions:** `map.regions` groups spaces (州); `territory.region` names its region. Holding every space of a region adds its `bonus` to production.
+- **Points:** `territory.points` are named walled cities, passes and fords inside a space, drawn on the board. Their names are `place.<id>`; region names are `region.<id>`.
+- **Water:** a zone with `kind: 'river'` is a navigable river stretch. It is drawn above the land and works like a sea zone for boats.
+- **Drawing only:** `map.rivers` (river lines and lakes) and `map.regionLines` (州 outlines).
 
 **To add an era:** make `src/scenarios/<id>/` with the files above, add it to `src/scenarios/index.ts`, and run `npm test`: the tests check that both languages have the same keys, that every faction, unit, side, weapon, optional rule and rules section has words, and that the set-up uses real spaces and units.
 
@@ -67,6 +83,7 @@ src/
   ai/            computer player
   net/           transport for online play (later; LocalTransport first)
 tools/build-map.mjs  builds the 1942 map from Natural Earth borders
+tools/build-map-sanguo.mjs  builds the 三國 map from its own tables and Natural Earth rivers
 tests/           one test per rule
 docs/            this file
 ```

@@ -46,6 +46,8 @@ button:focus-visible, [tabindex]:focus-visible { outline: 3px solid var(--gold);
 .ter:hover { filter: brightness(1.07); }
 .zone { cursor: pointer; fill: #ffffff00; }
 .zone:hover { fill: #ffffff22; }
+.zone.reach { fill: #8fbccb; }
+.zone.reach:hover { fill: #a3cad7; }
 .lbl { pointer-events: none; font-family: 'Barlow Condensed', 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans TC', 'Noto Sans CJK TC', 'Heiti TC', sans-serif; paint-order: stroke; stroke-linejoin: round; }
 .piece { cursor: grab; touch-action: none; }
 .side { display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow: auto; }

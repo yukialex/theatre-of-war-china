@@ -34,6 +34,8 @@ npm run balance
 
 The game is in Traditional Chinese first, with English as a second language; see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how eras (scenarios) and languages are organised.
 
+`npm run map:sanguo -- <folder>` rebuilds the 三國 map, `src/scenarios/sanguo/map.json`, and its place names, `places.json`. The 郡, 州, passes, fords, cities, river stretches and seas are tables in `tools/build-map-sanguo.mjs`. It needs two Natural Earth files in `<folder>`, from [natural-earth-vector/geojson](https://github.com/nvkelso/natural-earth-vector/tree/master/geojson): `ne_10m_rivers_lake_centerlines.geojson` and `ne_10m_lakes.geojson`.
+
 `npm run map` rebuilds the 1942 era's map, `src/scenarios/world1942/map.json`, from Natural Earth borders (via the `world-atlas` package). Territories, sea zones, canals and their owners are defined in `tools/build-map.mjs`; starting forces are in `src/scenarios/world1942/index.ts`.
 
 `npm run selfplay` plays computer-only games and prints each power's production round by round; `SEEDS=1,2,3 ROUNDS=20` choose the games and their length. `npm run balance` compares the starting armies and plays a batch of computer games (`GAMES=20 ROUNDS=12`), reporting wins, each power's production by round and when capitals fall. Both take `SCENARIO=<era id>` to choose the era.

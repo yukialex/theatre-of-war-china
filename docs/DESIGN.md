@@ -56,8 +56,9 @@ Names follow each era: 郡/州 under 三國, 郡 under 戰國, 府/省 for 明�
 ### Map data
 
 - Terrain (relief, rivers, coast) comes from public data, as the current map builder already does with Natural Earth.
-- Historical borders: CHGIS (China Historical GIS, Harvard and Fudan) has the historical units, but its licence must be checked before use. If it cannot be used, spaces are drawn by hand over real terrain from published historical atlases.
-- `tools/build-map.mjs` becomes one builder per era, writing `src/scenarios/<era>/map.json`.
+- Historical borders: CHGIS (China Historical GIS, Harvard and Fudan) was checked and is **not used**. Its V6 licence allows academic research only and forbids commercial use and redistribution ([CHGIS V6](https://chgis.fas.harvard.edu/data/chgis/v6/), [Dataverse](https://dataverse.harvard.edu/dataverse/chgis_v6)), and its prefecture boundaries are complete only for 1350–1911, so 三國 borders would have gaps anyway.
+- Instead each era's spaces are this game's own design: a table of spaces with a point near each seat, grown over a fine grid up to a set distance, unable to cross the 長江 (below 夷陵) or the main ridges (秦嶺, 大巴山). Borders follow those barriers and are otherwise approximate. Coastline, rivers and lakes are Natural Earth (public domain).
+- One builder per era writes `src/scenarios/<era>/map.json`: `tools/build-map.mjs` for the 1942 map, `tools/build-map-sanguo.mjs` for 三國 (see the README).
 
 ## Engine changes
 
@@ -154,16 +155,28 @@ The Han 州: 司隸, 豫, 兗, 徐, 青, 冀, 幽, 并, 涼, 雍, 益, 荊, 揚,
 ## Plan
 
 1. **Engine around scenarios and locales.** Move every string to `zh-Hant`/`en` locale files and every era-specific rule into scenario data, with the current game as the first scenario. No change to play; the existing tests must keep passing. **Done** (see [ARCHITECTURE.md](ARCHITECTURE.md)).
-2. **Spaces, regions and terrain.** Two-level map, terrain table, river and pass borders, special points, region bonuses; a map builder for China.
+2. **Spaces, regions and terrain.** Two-level map, terrain table, river and pass borders, special points, region bonuses; a map builder for China. **Done:** the 三國 map has 99 郡 in 14 州, 15 passes, 5 長江 fords, 8 navigable river stretches and 6 seas (see "三國 map" below).
 3. **三國.** Map, factions, units, generals, sieges, river war, alliances, victory; computer player; balance. Then the inherited world-war scenario is removed. **First release.**
 4. **戰國七雄.** Seven factions, 合縱連橫 alliances, 變法 reforms, chariots.
 5. **明末清初.** Firearms, cannon, 八旗, a roaming rebel faction, historical events.
 6. **國共內戰.** Railways, supply, guerrillas, aircraft and tanks.
 7. English translation, Simplified Chinese, and later online play.
 
+## 三國 map
+
+Built by `tools/build-map-sanguo.mjs`; all of its data is in that file's tables.
+
+- **Spaces:** 99 郡 of about 209, some merged where they were too small to play (任城 into 東平, 濟北 into 泰山, 樂安 into 齊國, 趙國 into 魏郡 and 鉅鹿, 玄菟 into 遼東). 敦煌, 樂浪, 朔方 and 五原 are left off the board. 夷洲 (Taiwan) and 珠崖 (Hainan) are off-board land.
+- **州:** 司隸 (河南, 河內, 河東, 弘農); 雍州 (三輔, 北地, 安定, 漢陽); 涼州; 豫, 兗, 徐, 青, 冀, 幽, 并; 益州 including 漢中 and 上庸; 荊州 with 襄陽 split from 南郡 (208); 揚州 with the new 郡 of 孫氏 (廬陵, 鄱陽, 新都, 建安); 交州. The 州 grouping of the north-west is simplified.
+- **Holders in 209** (provisional): 曹操 the north, 南陽, 襄陽 and 九江; 孫權 江東 with 南郡 and 廬江; 劉備 江夏 and the four 郡 south of the 長江 in 荊州; minor powers 劉璋 (益州), 張魯 (漢中), 馬超·韓遂 (涼州 and the west of 雍州), 公孫康 (遼東), 士燮 (交州). 雲中, 上郡 and 上庸 are held by no one.
+- **Terrain** per 郡: plain, hills, mountains, marsh (雲夢 江夏, 廣陵, 吳郡), jungle (the far south).
+- **長江:** below 夷陵 it can be crossed without boats only at 公安, 赤壁, 尋陽, 牛渚 and 京口. Elsewhere armies need ships on the river stretches (巴江, 三峽, 荊江, 夏口, 潯陽江, 濡須, 江口, plus the 漢水). 黃河, 淮水, 漢水 and 渭水 crossings are river borders; 孟津 (河南–河內) is a ford.
+- **Passes:** 潼關, 函谷關, 武關, 斜谷, 子午谷, 陽平關, 劍閣, 米倉道, 陰平道, 夷陵, 井陘, 壺關, 天井關, 句注, 居庸關. The 秦嶺 and 大巴山 close every other border into 漢中 and 益州 from the north.
+- **Walled cities:** 洛陽, 許, 鄴, 長安, 成都, 建業, 襄陽, 江陵, 合肥, 宛, 壽春, 南鄭.
+- The rivers are today's courses from Natural Earth. The 淮水 then reached the sea on its own; the board does not show that.
+
 ## Open questions
 
-- Licence for CHGIS historical borders, or drawing by hand.
-- Exact number of spaces for 三國 once the map is drawn.
+- 三國 map details to check: the seat points, which 郡 each faction holds in 209, the 郡 production values and 州 bonuses (all provisional until balance runs in step 3).
 - Which 三國 generals to include, and their values.
 - Whether minor powers are played by the computer or are neutral spaces only.

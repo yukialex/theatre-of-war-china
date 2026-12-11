@@ -1,12 +1,13 @@
 // The board: real coastlines, sea zones, territories tinted by owner, pieces standing in each space.
 import type { GameState, Power, Unit, UnitType } from '../engine/types';
-import { MAP, TERRITORY, ZONE, isZone } from '../engine/board';
+import { MAP, TERRITORY, ZONE, isZone, regionMsg, type MapZone } from '../engine/board';
 import { CAPITAL, TURN_ORDER, UNITS } from '../engine/rules';
 import { factionLight, pieceDefs, pieceSvg } from './pieces';
 import { pname } from './names';
-import { t } from '../i18n/i18n';
+import { t, tm } from '../i18n/i18n';
 
 const esc = (s: string) => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]!));
+const zoneLabels = (zs: MapZone[]) => zs.map(z => `<text class="lbl" x="${z.x}" y="${z.y}" text-anchor="middle" font-size="${z.kind === 'river' ? 11 : 10}" font-style="italic" fill="#2f5d6c" stroke="#c4dde2" stroke-width="2.5" opacity=".9" pointer-events="none">${esc(pname(z.id))}</text>`).join('');
 export interface Marks { selected?: string | null; dests?: Set<string>; battles?: Set<string>; info?: string | null; placeable?: Set<string> }
 
 export class MapView {
@@ -28,21 +29,45 @@ export class MapView {
   rebuild() {
     this.svg.setAttribute('viewBox', `0 0 ${MAP.w} ${MAP.h}`);
     this.svg.setAttribute('aria-label', t('ui.boardLabel'));
-    const labelZone = MAP.zones.map(z => `<text class="lbl" x="${z.x}" y="${z.y}" text-anchor="middle" font-size="10" font-style="italic" fill="#3d6470" stroke="#c4dde2" stroke-width="2.5" opacity=".9">${esc(pname(z.id))}</text>`).join('');
+    const seas = MAP.zones.filter(z => z.kind !== 'river'), rivers = MAP.zones.filter(z => z.kind === 'river');
     this.svg.innerHTML = `<defs>${pieceDefs()}
       <pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" fill="#e6dcc0"/><path d="M0 0V7" stroke="#d2c59f" stroke-width="2.4"/></pattern>
       <radialGradient id="seaG" cx="50%" cy="45%" r="75%"><stop offset="0" stop-color="#b9d8de"/><stop offset="1" stop-color="#8fb6c0"/></radialGradient>
       <filter id="landShadow" x="-5%" y="-5%" width="110%" height="110%"><feDropShadow dx="0" dy="1.5" stdDeviation="1.6" flood-color="#21424c" flood-opacity=".45"/></filter></defs>
       <rect width="${MAP.w}" height="${MAP.h}" fill="url(#seaG)"/>
       <path d="${MAP.graticule}" fill="none" stroke="#ffffff40" stroke-width=".8"/>
-      <g id="zones">${MAP.zones.map(z => `<path class="zone" data-s="${z.id}" d="${z.d}" stroke="#ffffff8c" stroke-width="1.2" stroke-dasharray="5 4" fill-rule="evenodd"/>`).join('')}</g>
-      <g>${labelZone}</g>
+      <g id="zones">${seas.map(z => `<path class="zone" data-s="${z.id}" d="${z.d}" stroke="#ffffff8c" stroke-width="1.2" stroke-dasharray="5 4" fill-rule="evenodd"/>`).join('')}</g>
+      <g>${zoneLabels(seas)}</g>
       <g filter="url(#landShadow)"><path d="${MAP.neutral}" fill="#e6dcc0" stroke="#c6b994" stroke-width=".6"/>
       ${MAP.territories.map(t => `<path class="ter" id="t-${t.id}" data-s="${t.id}" d="${t.d}" stroke="#fdf6e1" stroke-width="1.1" stroke-linejoin="round"/>`).join('')}</g>
+      ${this.features(rivers)}
       <g id="hl"></g><g id="dyn"></g>`;
     this.dyn = this.svg.querySelector('#dyn')!;
     this.hl = this.svg.querySelector('#hl')!;
     this.setZoom(this.zoom);
+  }
+
+  /** rivers, navigable river stretches, region (州) borders and names, walled cities, passes and fords */
+  private features(reaches: MapZone[]): string {
+    let h = '';
+    if (MAP.rivers) h += `<path d="${MAP.rivers}" fill="none" stroke="#6a9fb5" stroke-width="1.3" stroke-linejoin="round" pointer-events="none"/>`;
+    if (reaches.length) h += `<g id="reaches">${reaches.map(z => `<path class="zone reach" data-s="${z.id}" d="${z.d}" fill="#8fbccb" stroke="#4d8399" stroke-width="1"/>`).join('')}</g>${zoneLabels(reaches)}`;
+    if (MAP.regionLines) h += `<path d="${MAP.regionLines}" fill="none" stroke="#6b3b22" stroke-width="2.6" stroke-opacity=".6" stroke-linejoin="round" pointer-events="none"/>`;
+    for (const r of MAP.regions ?? []) if (r.x != null) h += `<text class="lbl" x="${r.x}" y="${r.y! + 30}" text-anchor="middle" font-size="30" font-weight="800" fill="#6b3b22" opacity=".2" pointer-events="none">${esc(tm(regionMsg(r.id)))}</text>`;
+    return h;
+  }
+
+  /** walled cities, passes and fords, drawn at a steady size on screen (k) */
+  private points(k: number): string {
+    let h = '';
+    for (const t of MAP.territories) for (const p of t.points ?? []) {
+      const r = 4.5 * k, w = 1.2 * k;
+      const mark = p.kind === 'city' ? `<rect x="${p.x - r}" y="${p.y - r}" width="${2 * r}" height="${2 * r}" fill="#3a3226" stroke="#fdf6e1" stroke-width="${w}"/>`
+        : p.kind === 'pass' ? `<path d="M${p.x - 6 * k} ${p.y + 4 * k}L${p.x} ${p.y - 6 * k}L${p.x + 6 * k} ${p.y + 4 * k}Z" fill="#8c2a1c" stroke="#fdf6e1" stroke-width="${w}"/>`
+        : `<circle cx="${p.x}" cy="${p.y}" r="${r}" fill="#2f6f8f" stroke="#fdf6e1" stroke-width="${w}"/>`;
+      h += `<g pointer-events="none">${mark}<text class="lbl" x="${p.x + 7 * k}" y="${p.y + 3.5 * k}" font-size="${9.5 * k}" fill="#4a4030" stroke="#fdf6e1" stroke-width="${2.2 * k}">${esc(pname(p.id))}</text></g>`;
+    }
+    return h;
   }
 
   setZoom(z: number, center?: [number, number]) {
@@ -76,7 +101,7 @@ export class MapView {
     if (m.selected) outline(m.selected, `fill="none" stroke="#fff" stroke-width="${4 * k}"`);
     this.hl.innerHTML = hl;
 
-    let d = '';
+    let d = this.points(k);
     const caps = new Set(Object.values(CAPITAL));
     for (const t of MAP.territories) {
       const cap = caps.has(t.id), ic = s.ic[t.id];
