@@ -26,10 +26,10 @@ const landTopo = require('world-atlas/land-50m.json');
 // ---------- the 州 ----------
 // [id, 中文, English, production bonus for holding all of it]
 const REGIONS = [
-  ['sili', '司隸', 'Sili', 3], ['yongzhou', '雍州', 'Yong', 2], ['liangzhou', '涼州', 'Liang', 2],
-  ['yuzhou', '豫州', 'Yu', 3], ['yanzhou', '兗州', 'Yan', 3], ['xuzhou', '徐州', 'Xu', 2], ['qingzhou', '青州', 'Qing', 2],
-  ['jizhou', '冀州', 'Ji', 4], ['youzhou', '幽州', 'You', 2], ['bingzhou', '并州', 'Bing', 2],
-  ['yizhou', '益州', 'Yi', 4], ['jingzhou', '荊州', 'Jing', 4], ['yangzhou', '揚州', 'Yang', 3], ['jiaozhou', '交州', 'Jiao', 1],
+  ['sili', '司隸', 'Sili', 2], ['yongzhou', '雍州', 'Yong', 1], ['liangzhou', '涼州', 'Liang', 1],
+  ['yuzhou', '豫州', 'Yu', 2], ['yanzhou', '兗州', 'Yan', 2], ['xuzhou', '徐州', 'Xu', 1], ['qingzhou', '青州', 'Qing', 1],
+  ['jizhou', '冀州', 'Ji', 2], ['youzhou', '幽州', 'You', 1], ['bingzhou', '并州', 'Bing', 1],
+  ['yizhou', '益州', 'Yi', 3], ['jingzhou', '荊州', 'Jing', 3], ['yangzhou', '揚州', 'Yang', 3], ['jiaozhou', '交州', 'Jiao', 1],
 ];
 
 // ---------- the 郡 ----------
@@ -39,14 +39,14 @@ const REGIONS = [
 // gongsun 公孫康, shixie 士燮; null: no one (frontier).
 const J = [
   // 司隸
-  ['henan', '河南', 'Henan', 'sili', 112.6, 34.65, 'plain', 3, 'wei'],
-  ['henei', '河內', 'Henei', 'sili', 113.3, 35.25, 'plain', 2, 'wei'],
-  ['hedong', '河東', 'Hedong', 'sili', 111.3, 35.45, 'hills', 2, 'wei'],
+  ['henan', '河南', 'Henan', 'sili', 112.6, 34.65, 'plain', 2, 'wei'],
+  ['henei', '河內', 'Henei', 'sili', 113.3, 35.25, 'plain', 1, 'wei'],
+  ['hedong', '河東', 'Hedong', 'sili', 111.3, 35.45, 'hills', 1, 'wei'],
   ['hongnong', '弘農', 'Hongnong', 'sili', 111.0, 34.25, 'hills', 1, 'wei'],
   // 雍州
-  ['jingzhao', '京兆', 'Jingzhao', 'yongzhou', 109.1, 34.15, 'plain', 3, 'wei'],
+  ['jingzhao', '京兆', 'Jingzhao', 'yongzhou', 109.1, 34.15, 'plain', 2, 'wei'],
   ['pingyi', '馮翊', 'Pingyi', 'yongzhou', 109.8, 35.0, 'plain', 1, 'wei'],
-  ['fufeng', '扶風', 'Fufeng', 'yongzhou', 107.8, 34.45, 'plain', 2, 'wei'],
+  ['fufeng', '扶風', 'Fufeng', 'yongzhou', 107.8, 34.45, 'plain', 1, 'wei'],
   ['beidi', '北地', 'Beidi', 'yongzhou', 108.3, 36.2, 'hills', 1, 'xiliang'],
   ['anding', '安定', 'Anding', 'yongzhou', 106.6, 35.6, 'hills', 1, 'xiliang'],
   ['hanyang', '漢陽', 'Hanyang', 'yongzhou', 105.5, 34.8, 'hills', 1, 'xiliang'],
@@ -59,55 +59,55 @@ const J = [
   ['zhangye', '張掖', 'Zhangye', 'liangzhou', 100.4, 38.9, 'plain', 1, 'xiliang', 210],
   ['jiuquan', '酒泉', 'Jiuquan', 'liangzhou', 98.5, 39.7, 'plain', 1, 'xiliang', 230],
   // 豫州
-  ['yingchuan', '潁川', 'Yingchuan', 'yuzhou', 113.55, 34.1, 'plain', 3, 'wei'],
-  ['runan', '汝南', 'Runan', 'yuzhou', 114.6, 33.0, 'plain', 3, 'wei'],
-  ['liang', '梁國', 'Liang', 'yuzhou', 115.7, 34.45, 'plain', 2, 'wei'],
-  ['pei', '沛國', 'Pei', 'yuzhou', 116.6, 33.75, 'plain', 2, 'wei'],
-  ['chen', '陳國', 'Chen', 'yuzhou', 115.0, 33.75, 'plain', 2, 'wei'],
+  ['yingchuan', '潁川', 'Yingchuan', 'yuzhou', 113.55, 34.1, 'plain', 2, 'wei'],
+  ['runan', '汝南', 'Runan', 'yuzhou', 114.6, 33.0, 'plain', 2, 'wei'],
+  ['liang', '梁國', 'Liang', 'yuzhou', 115.7, 34.45, 'plain', 1, 'wei'],
+  ['pei', '沛國', 'Pei', 'yuzhou', 116.6, 33.75, 'plain', 1, 'wei'],
+  ['chen', '陳國', 'Chen', 'yuzhou', 115.0, 33.75, 'plain', 1, 'wei'],
   ['lu', '魯國', 'Lu', 'yuzhou', 117.1, 35.45, 'hills', 1, 'wei'],
   // 兗州
-  ['chenliu', '陳留', 'Chenliu', 'yanzhou', 114.6, 34.75, 'plain', 2, 'wei'],
-  ['dongjun', '東郡', 'Dong', 'yanzhou', 115.3, 35.85, 'plain', 2, 'wei'],
+  ['chenliu', '陳留', 'Chenliu', 'yanzhou', 114.6, 34.75, 'plain', 1, 'wei'],
+  ['dongjun', '東郡', 'Dong', 'yanzhou', 115.3, 35.85, 'plain', 1, 'wei'],
   ['dongping', '東平', 'Dongping', 'yanzhou', 116.35, 35.95, 'plain', 1, 'wei'],
   ['taishan', '泰山', 'Taishan', 'yanzhou', 117.3, 36.25, 'hills', 1, 'wei'],
-  ['shanyang', '山陽', 'Shanyang', 'yanzhou', 116.15, 35.1, 'plain', 2, 'wei'],
+  ['shanyang', '山陽', 'Shanyang', 'yanzhou', 116.15, 35.1, 'plain', 1, 'wei'],
   ['jiyin', '濟陰', 'Jiyin', 'yanzhou', 115.35, 35.15, 'plain', 1, 'wei'],
   // 徐州
-  ['donghai', '東海', 'Donghai', 'xuzhou', 118.4, 34.6, 'plain', 2, 'wei'],
+  ['donghai', '東海', 'Donghai', 'xuzhou', 118.4, 34.6, 'plain', 1, 'wei'],
   ['langya', '琅邪', 'Langya', 'xuzhou', 119.0, 35.75, 'hills', 1, 'wei'],
-  ['pengcheng', '彭城', 'Pengcheng', 'xuzhou', 117.35, 34.3, 'plain', 2, 'wei'],
-  ['xiapi', '下邳', 'Xiapi', 'xuzhou', 118.2, 33.6, 'plain', 2, 'wei'],
+  ['pengcheng', '彭城', 'Pengcheng', 'xuzhou', 117.35, 34.3, 'plain', 1, 'wei'],
+  ['xiapi', '下邳', 'Xiapi', 'xuzhou', 118.2, 33.6, 'plain', 1, 'wei'],
   ['guangling', '廣陵', 'Guangling', 'xuzhou', 119.6, 33.0, 'marsh', 1, 'wei'],
   // 青州
-  ['jinan', '濟南', 'Jinan', 'qingzhou', 117.4, 36.75, 'plain', 2, 'wei'],
-  ['pingyuan', '平原', 'Pingyuan', 'qingzhou', 116.5, 37.3, 'plain', 2, 'wei'],
-  ['qi', '齊國', 'Qi', 'qingzhou', 118.3, 36.9, 'plain', 2, 'wei'],
+  ['jinan', '濟南', 'Jinan', 'qingzhou', 117.4, 36.75, 'plain', 1, 'wei'],
+  ['pingyuan', '平原', 'Pingyuan', 'qingzhou', 116.5, 37.3, 'plain', 1, 'wei'],
+  ['qi', '齊國', 'Qi', 'qingzhou', 118.3, 36.9, 'plain', 1, 'wei'],
   ['beihai', '北海', 'Beihai', 'qingzhou', 119.2, 36.45, 'plain', 1, 'wei'],
-  ['donglai', '東萊', 'Donglai', 'qingzhou', 120.7, 37.2, 'hills', 1, 'wei'],
+  ['donglai', '東萊', 'Donglai', 'qingzhou', 120.7, 37.2, 'hills', 0, 'wei'],
   // 冀州
-  ['weijun', '魏郡', 'Wei', 'jizhou', 114.6, 36.3, 'plain', 3, 'wei'],
-  ['julu', '鉅鹿', 'Julu', 'jizhou', 114.85, 37.35, 'plain', 2, 'wei'],
-  ['changshan', '常山', 'Changshan', 'jizhou', 114.4, 38.1, 'plain', 2, 'wei'],
-  ['zhongshan', '中山', 'Zhongshan', 'jizhou', 115.0, 38.75, 'plain', 2, 'wei'],
-  ['anping', '安平', 'Anping', 'jizhou', 115.75, 37.85, 'plain', 2, 'wei'],
-  ['hejian', '河間', 'Hejian', 'jizhou', 116.2, 38.5, 'plain', 2, 'wei'],
-  ['qinghe', '清河', 'Qinghe', 'jizhou', 115.75, 36.95, 'plain', 2, 'wei'],
+  ['weijun', '魏郡', 'Wei Commandery', 'jizhou', 114.6, 36.3, 'plain', 2, 'wei'],
+  ['julu', '鉅鹿', 'Julu', 'jizhou', 114.85, 37.35, 'plain', 1, 'wei'],
+  ['changshan', '常山', 'Changshan', 'jizhou', 114.4, 38.1, 'plain', 1, 'wei'],
+  ['zhongshan', '中山', 'Zhongshan', 'jizhou', 115.0, 38.75, 'plain', 1, 'wei'],
+  ['anping', '安平', 'Anping', 'jizhou', 115.75, 37.85, 'plain', 1, 'wei'],
+  ['hejian', '河間', 'Hejian', 'jizhou', 116.2, 38.5, 'plain', 1, 'wei'],
+  ['qinghe', '清河', 'Qinghe', 'jizhou', 115.75, 36.95, 'plain', 1, 'wei'],
   ['bohai', '渤海', 'Bohai', 'jizhou', 117.0, 37.95, 'plain', 1, 'wei'],
   // 幽州
   ['zhuo', '涿郡', 'Zhuo', 'youzhou', 115.8, 39.4, 'plain', 1, 'wei'],
   ['guangyang', '廣陽', 'Guangyang', 'youzhou', 116.6, 39.85, 'plain', 1, 'wei'],
-  ['dai', '代郡', 'Dai', 'youzhou', 114.3, 39.9, 'hills', 1, 'wei'],
-  ['shanggu', '上谷', 'Shanggu', 'youzhou', 115.4, 40.6, 'hills', 1, 'wei'],
-  ['yuyang', '漁陽', 'Yuyang', 'youzhou', 117.2, 40.6, 'hills', 1, 'wei'],
-  ['youbeiping', '右北平', 'Youbeiping', 'youzhou', 118.6, 40.3, 'hills', 1, 'wei'],
-  ['liaoxi', '遼西', 'Liaoxi', 'youzhou', 120.3, 41.0, 'hills', 1, 'wei'],
+  ['dai', '代郡', 'Dai', 'youzhou', 114.3, 39.9, 'hills', 0, 'wei'],
+  ['shanggu', '上谷', 'Shanggu', 'youzhou', 115.4, 40.6, 'hills', 0, 'wei'],
+  ['yuyang', '漁陽', 'Yuyang', 'youzhou', 117.2, 40.6, 'hills', 0, 'wei'],
+  ['youbeiping', '右北平', 'Youbeiping', 'youzhou', 118.6, 40.3, 'hills', 0, 'wei'],
+  ['liaoxi', '遼西', 'Liaoxi', 'youzhou', 120.3, 41.0, 'hills', 0, 'wei'],
   ['liaodong', '遼東', 'Liaodong', 'youzhou', 122.9, 41.0, 'hills', 1, 'gongsun', 270],
   // 并州
-  ['taiyuan', '太原', 'Taiyuan', 'bingzhou', 112.4, 37.6, 'hills', 2, 'wei'],
+  ['taiyuan', '太原', 'Taiyuan', 'bingzhou', 112.4, 37.6, 'hills', 1, 'wei'],
   ['shangdang', '上黨', 'Shangdang', 'bingzhou', 112.9, 36.3, 'mountains', 1, 'wei'],
-  ['xihe', '西河', 'Xihe', 'bingzhou', 111.0, 37.6, 'hills', 1, 'wei'],
-  ['yanmen', '雁門', 'Yanmen', 'bingzhou', 112.9, 39.4, 'hills', 1, 'wei'],
-  ['xinxing', '新興', 'Xinxing', 'bingzhou', 112.6, 38.5, 'mountains', 1, 'wei'],
+  ['xihe', '西河', 'Xihe', 'bingzhou', 111.0, 37.6, 'hills', 0, 'wei'],
+  ['yanmen', '雁門', 'Yanmen', 'bingzhou', 112.9, 39.4, 'hills', 0, 'wei'],
+  ['xinxing', '新興', 'Xinxing', 'bingzhou', 112.6, 38.5, 'mountains', 0, 'wei'],
   ['yunzhong', '雲中', 'Yunzhong', 'bingzhou', 111.5, 40.6, 'plain', 0, null, 230],
   ['shangjun', '上郡', 'Shang', 'bingzhou', 109.6, 37.5, 'hills', 0, null, 220],
   // 益州
@@ -117,7 +117,7 @@ const J = [
   ['bajun', '巴郡', 'Ba', 'yizhou', 106.9, 29.7, 'hills', 2, 'liuzhang'],
   ['badong', '巴東', 'Badong', 'yizhou', 109.4, 30.85, 'mountains', 1, 'liuzhang'],
   ['guanghan', '廣漢', 'Guanghan', 'yizhou', 104.8, 31.45, 'plain', 2, 'liuzhang'],
-  ['shujun', '蜀郡', 'Shu', 'yizhou', 103.75, 30.7, 'plain', 3, 'liuzhang'],
+  ['shujun', '蜀郡', 'Shu Commandery', 'yizhou', 103.75, 30.7, 'plain', 3, 'liuzhang'],
   ['qianwei', '犍為', 'Qianwei', 'yizhou', 104.6, 29.3, 'hills', 2, 'liuzhang'],
   ['hanjia', '漢嘉', 'Hanjia', 'yizhou', 102.6, 30.0, 'mountains', 0, 'liuzhang', 200],
   ['yuexi', '越巂', 'Yuexi', 'yizhou', 102.2, 27.6, 'mountains', 1, 'liuzhang'],
@@ -125,19 +125,19 @@ const J = [
   ['yizhoujun', '益州郡', 'Yizhou Commandery', 'yizhou', 103.0, 25.0, 'hills', 1, 'liuzhang'],
   ['yongchang', '永昌', 'Yongchang', 'yizhou', 99.6, 25.1, 'mountains', 1, 'liuzhang', 270],
   // 荊州
-  ['nanyang', '南陽', 'Nanyang', 'jingzhou', 112.4, 33.05, 'plain', 3, 'wei'],
-  ['xiangyang', '襄陽', 'Xiangyang', 'jingzhou', 111.95, 32.05, 'plain', 2, 'wei'],
-  ['nanjun', '南郡', 'Nan', 'jingzhou', 112.0, 30.75, 'plain', 2, 'wu'],
+  ['nanyang', '南陽', 'Nanyang', 'jingzhou', 112.4, 33.05, 'plain', 2, 'wei'],
+  ['xiangyang', '襄陽', 'Xiangyang', 'jingzhou', 111.95, 32.05, 'plain', 1, 'wei'],
+  ['nanjun', '南郡', 'Nan', 'jingzhou', 112.0, 30.75, 'plain', 3, 'wu'],
   ['jiangxia', '江夏', 'Jiangxia', 'jingzhou', 114.0, 30.95, 'marsh', 2, 'shu'],
-  ['changsha', '長沙', 'Changsha', 'jingzhou', 113.1, 27.9, 'hills', 2, 'shu'],
-  ['wuling', '武陵', 'Wuling', 'jingzhou', 110.8, 28.9, 'mountains', 1, 'shu'],
-  ['lingling', '零陵', 'Lingling', 'jingzhou', 111.4, 26.1, 'hills', 1, 'shu'],
-  ['guiyang', '桂陽', 'Guiyang', 'jingzhou', 113.0, 25.6, 'mountains', 1, 'shu'],
+  ['changsha', '長沙', 'Changsha', 'jingzhou', 113.1, 27.9, 'hills', 3, 'shu'],
+  ['wuling', '武陵', 'Wuling', 'jingzhou', 110.8, 28.9, 'mountains', 2, 'shu'],
+  ['lingling', '零陵', 'Lingling', 'jingzhou', 111.4, 26.1, 'hills', 2, 'shu'],
+  ['guiyang', '桂陽', 'Guiyang', 'jingzhou', 113.0, 25.6, 'mountains', 2, 'shu'],
   // 揚州
-  ['jiujiang', '九江', 'Jiujiang', 'yangzhou', 116.9, 32.35, 'plain', 2, 'wei'],
+  ['jiujiang', '九江', 'Jiujiang', 'yangzhou', 116.9, 32.35, 'plain', 1, 'wei'],
   ['lujiang', '廬江', 'Lujiang', 'yangzhou', 116.4, 30.95, 'hills', 1, 'wu'],
-  ['danyang', '丹陽', 'Danyang', 'yangzhou', 118.7, 31.3, 'hills', 2, 'wu'],
-  ['wujun', '吳郡', 'Wu', 'yangzhou', 120.4, 31.2, 'marsh', 3, 'wu'],
+  ['danyang', '丹陽', 'Danyang', 'yangzhou', 118.7, 31.3, 'hills', 3, 'wu'],
+  ['wujun', '吳郡', 'Wu Commandery', 'yangzhou', 120.4, 31.2, 'marsh', 3, 'wu'],
   ['kuaiji', '會稽', 'Kuaiji', 'yangzhou', 120.6, 29.6, 'hills', 2, 'wu'],
   ['yuzhang', '豫章', 'Yuzhang', 'yangzhou', 115.9, 28.6, 'hills', 2, 'wu'],
   ['luling', '廬陵', 'Luling', 'yangzhou', 114.9, 26.9, 'hills', 1, 'wu'],
@@ -152,6 +152,10 @@ const J = [
   ['jiaozhi', '交趾', 'Jiaozhi', 'jiaozhou', 105.9, 21.1, 'jungle', 2, 'shixie', 230],
   ['jiuzhen', '九真', 'Jiuzhen', 'jiaozhou', 105.6, 19.8, 'jungle', 1, 'shixie', 200],
 ];
+
+// Seats of government (郡府) where troops are raised at the start: the 郡 of the capitals and great cities.
+const SEATS = ['yingchuan', 'henan', 'weijun', 'jingzhao', 'nanyang', 'jiujiang', 'danyang', 'wujun', 'nanjun', 'changsha', 'jiangxia',
+  'shujun', 'hanzhong', 'longxi', 'nanhai'];
 
 // Walled cities: [id, 中文, English, 郡, lon, lat]
 const CITIES = [
@@ -194,7 +198,8 @@ const FORDS = [
 // Fords on other rivers: the crossing does not end the move and gives no bonus.
 const EASY_FORDS = [['henan', 'henei']]; // 孟津
 // Links to add or remove by hand after the grid: mountain borders the ridges below do not cover.
-const NO_LINK = [];
+// 廣陵–吳郡: the barrier traced from the river's centre line stops short of the wide estuary.
+const NO_LINK = [['guangling', 'wujun']];
 const EXTRA_LINK = [];
 
 // Mountain ridges that 郡 cannot grow across, and that close the border between the 郡 on either side
@@ -473,7 +478,7 @@ function xy(lon, lat) { const [x, y] = pr([lon, lat]); return { x, y }; }
 
 const territories = J.map(([id, zh, , region, , , terrain, ipc, holder], k) => {
   const [x, y] = pr(deepest(c => owner[c] === k));
-  return { id, name: zh, owner: holder, ipc, ic: false, island: false, d: outline(c => owner[c] === k), x, y, terrain, region, points: cityOf[id] };
+  return { id, name: zh, owner: holder, ipc, ic: SEATS.includes(id), island: false, d: outline(c => owner[c] === k), x, y, terrain, region, points: cityOf[id] };
 });
 const seaZones = SEAS.map(([id, zh], z) => { const [x, y] = pr(deepest(c => sea[c] === z)); return { id, name: zh, d: outline(c => sea[c] === z), x, y, kind: 'sea' }; });
 const riverZones = REACHES.map(([id, zh, , , , , lon, lat], r) => {

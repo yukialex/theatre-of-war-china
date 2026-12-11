@@ -291,7 +291,7 @@
   "err.combatLand": "In combat movement, land units must move into an enemy or neutral territory. Move into friendly territory in non-combat movement.",
   "err.blitzNeutral": "Tanks cannot blitz through a neutral territory.",
   "err.blitzStop": "{where} is occupied by the enemy: the tanks must stop there.",
-  "err.blitzArmor": "Only armor can blitz.",
+  "err.blitzArmor": "Only fast units (armor, cavalry) can pass through an empty enemy space and keep going.",
   "err.notFriendly": "{where} is not friendly: non-combat moves stay in friendly territory.",
   "err.holdsEnemy": "{where} holds enemy units.",
   "err.shipsAtSea": "Ships stay at sea.",
@@ -381,5 +381,12 @@
   "rules.terrain.title": "Terrain, rivers and passes",
   "rules.terrain.body": "<p>Each space has a terrain. Stepping into a space costs 1 movement plus the terrain's extra cost, but a unit that has not moved yet can always take one step.</p><p>Crossing a river ends a land move, except at a ford. A pass (關) is the only road through a mountain border.</p><p>In a land battle the defenders' hit numbers rise by the terrain bonus, by {city} for a walled city, and in the first round by {river} if every attacker crossed a river or {pass} if every attacker came through a pass. Bonuses never lift a hit number above {cap}.</p><p>Holding every space of a region adds its bonus to production.</p>",
   "rules.col.region": "Region",
-  "rules.col.regionBonus": "Bonus"
+  "rules.col.regionBonus": "Bonus",
+  "err.notBuyable": "{unit} cannot be bought.",
+  "ui.info.land": "{region} · {terrain}",
+  "ui.point.city": "{name} (walled city)",
+  "ui.point.pass": "{name} (pass)",
+  "ui.point.ford": "{name} (ford)",
+  "ui.point.port": "{name} (port)",
+  "ui.info.general": "{name} of {who} (leadership {n})"
 }

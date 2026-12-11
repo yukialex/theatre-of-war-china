@@ -61,8 +61,8 @@ export const world1942: Scenario = {
   ],
   map: map as unknown as MapData,
   units: {
-    inf: { cost: 3, attack: 1, defense: 2, move: 1, domain: 'land' },
-    arm: { cost: 5, attack: 3, defense: 2, move: 2, domain: 'land' },
+    inf: { cost: 3, attack: 1, defense: 2, move: 1, domain: 'land', size: 1 },
+    arm: { cost: 5, attack: 3, defense: 2, move: 2, domain: 'land', tags: ['blitz'] },
     ftr: { cost: 12, attack: 3, defense: 4, move: 4, domain: 'air' },
     bmb: { cost: 15, attack: 4, defense: 1, move: 6, domain: 'air' },
     aa: { cost: 5, attack: 0, defense: 0, move: 1, domain: 'land' },

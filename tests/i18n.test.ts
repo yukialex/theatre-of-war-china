@@ -3,7 +3,8 @@ import { LANGS, m, pickLang, t, tm } from '../src/i18n/i18n';
 import { SCENARIO_LIST } from '../src/scenarios';
 import { createGame } from '../src/engine/setup';
 import { apply } from '../src/engine/game';
-import { TURN_ORDER, UNITS } from '../src/engine/rules';
+import { TURN_ORDER, UNITS, useScenario } from '../src/engine/rules';
+import { SHARED } from '../src/locales';
 import { MAP } from '../src/engine/board';
 import en from '../src/locales/en.json';
 import zhHant from '../src/locales/zh-Hant.json';
@@ -37,7 +38,9 @@ describe('translations', () => {
         `era.${sc.id}.name`, `era.${sc.id}.years`, `era.${sc.id}.intro`, `era.${sc.id}.win`,
         ...sc.optionalRules.flatMap(r => [`era.${sc.id}.opt.${r.id}`, `era.${sc.id}.opt.${r.id}.note`]),
         ...sc.ruleSections.flatMap(r => [`rules.${r}.title`, `rules.${r}.body`])];
-      for (const k of need) for (const l of LANGS) expect(sc.locales[l]![k], `${sc.id} ${l} ${k}`).toBeDefined();
+      for (const k of need) for (const l of LANGS) expect(sc.locales[l]![k] ?? SHARED[l][k as keyof typeof SHARED[typeof l]], `${sc.id} ${l} ${k}`).toBeDefined();
+      for (const f of sc.minors ?? []) for (const l of LANGS) expect(sc.locales[l]!['faction.' + f.id], `${sc.id} ${l} ${f.id}`).toBeDefined();
+      for (const g of Object.keys(sc.generals ?? {})) for (const l of LANGS) expect(sc.locales[l]!['general.' + g], `${sc.id} ${l} general ${g}`).toBeDefined();
     }
   });
   it('every Chinese place name covers the whole map', () => {
@@ -50,6 +53,7 @@ describe('translations', () => {
     for (const k of used) for (const l of LANGS) expect(t(k, {}, l), `${l} ${k}`).not.toBe(k);
   });
   it('fills in parameters, plurals, nested messages and lists', () => {
+    useScenario('world1942');
     expect(t('dice.hits', { n: 1 }, 'en')).toBe('1 hit');
     expect(t('dice.hits', { n: 3 }, 'en')).toBe('3 hits');
     expect(t('dice.hits', { n: 3 }, 'zh-Hant')).toBe('命中 3');
@@ -67,7 +71,7 @@ describe('translations', () => {
     expect(pickLang('xx', ['fr'])).toBe('zh-Hant');
   });
   it('refusals and diary lines from the engine read in both languages', () => {
-    let s = createGame(1);
+    let s = createGame(1, {}, 'world1942');
     const r = apply(s, { t: 'research', dice: 99 });
     expect(r.ok).toBe(false);
     expect(tm(r.error!, 'en')).toMatch(/^99 dice cost 495 IPCs; you have 24 IPCs\.$/);
@@ -80,7 +84,7 @@ describe('translations', () => {
 
 describe('scenarios', () => {
   it('the 1942 era is set up from its scenario package', () => {
-    const s = createGame(1);
+    const s = createGame(1, {}, 'world1942');
     expect(s.scenario).toBe('world1942');
     expect(TURN_ORDER).toEqual(['SU', 'GE', 'UK', 'JP', 'US']);
     expect(Object.keys(UNITS)).toHaveLength(9);
@@ -89,11 +93,14 @@ describe('scenarios', () => {
   it('every set-up uses known spaces and units', () => {
     for (const sc of SCENARIO_LIST) {
       const spaces = new Set([...sc.map.territories.map(x => x.id), ...sc.map.zones.map(x => x.id)]);
-      for (const f of sc.factions) {
-        expect(spaces.has(f.capital), `${f.id} capital`).toBe(true);
+      for (const f of [...sc.factions, ...sc.minors ?? []]) {
+        if (sc.factions.includes(f)) expect(spaces.has(f.capital), `${f.id} capital`).toBe(true);
         for (const [at, spec] of Object.entries(f.setup)) {
           expect(spaces.has(at), `${f.id} ${at}`).toBe(true);
-          for (const part of spec.split(' ')) expect(sc.codes[part[0]], `${f.id} ${part}`).toBeDefined();
+          for (const part of spec.split(' ')) {
+            if (part[0] === '@') expect(sc.generals?.[part.slice(1)]?.faction, `${f.id} ${part}`).toBe(f.id);
+            else expect(sc.codes[part[0]], `${f.id} ${part}`).toBeDefined();
+          }
         }
       }
       for (const u of Object.keys(sc.units)) expect(sc.pieces[u], `${sc.id} piece ${u}`).toBeDefined();

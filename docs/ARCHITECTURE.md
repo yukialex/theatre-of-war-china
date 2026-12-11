@@ -12,14 +12,17 @@ Each era is a package under `src/scenarios/<id>/`:
 
 ```
 src/scenarios/
-  index.ts             every era the game offers, and the default
+  index.ts             every era the game offers, the default (三國) first
+  sanguo/
+    index.ts           三國: factions, minor powers, generals, units, stratagems, victory
+    map.json           the map (built by tools/build-map-sanguo.mjs)
+    places.json        names of its 郡, 州, cities, passes, fords and waters in each language (built with the map)
+    pieces.ts          piece silhouettes
+    locales/           its other words in each language
   world1942/
     index.ts           the Scenario: factions (turn order, side, capital, colours, set-up), units, unit codes,
                        loss order, weapons table, costs, optional rules, victory check, status line
     map.json           the map (built by tools/build-map.mjs)
-  sanguo/
-    map.json           the 三國 map (built by tools/build-map-sanguo.mjs); the era itself comes in step 3
-    places.json        names of its 郡, 州, cities, passes, fords and waters in each language
     pieces.ts          piece silhouettes
     locales/en.json    this era's words: factions, sides, units, weapons, money, places, rules guide,
     locales/zh-Hant.json   new-game text (era.<id>.*) and optional rules
@@ -28,6 +31,14 @@ src/scenarios/
 The `Scenario` interface is in `src/engine/scenario.ts`. `useScenario(id)` (in `src/engine/rules.ts`) makes an era active: the engine's `TURN_ORDER`, `UNITS`, `CAPITAL`, `MAP` and the rest are ES module live bindings, so every module sees the active era. A game records its era in `GameState.scenario`; `createGame(seed, options, scenario)` starts one, and `apply()` switches to the game's era if another is active.
 
 Faction ids must be unique across eras (the new-game dialog shows every era's factions, and their colours and names are found by id).
+
+What an era can add beyond factions and units:
+
+- **Unit roles.** The engine still knows some unit ids by role: `inf` (cheap foot), `arm` (fast), `tr` (transport), `bb` (warship that supports landings), plus the 1942 air and special units. An era reuses these ids under its own names (三國: 步兵, 騎兵, 運船, 樓船) and adds its own (`bow`, `mc`, `gen`). `UnitSpec.tags` gives abilities (`cavalry`, `blitz`, `general`), `size` the room on a transport (2 in all), `buyable: false` units that cannot be bought.
+- **Generals.** `Scenario.generals` lists them with their faction and leadership; a set-up places one with `@<id>`, as a unit of the era's `general` type with `name` set. In a battle the side's best general lifts the hit numbers of twice his leadership in units by one, weakest first (`ledUnits()` in `game.ts`).
+- **Minor powers.** `Scenario.minors` are factions that hold spaces and defend them but never take a turn, buy or choose: their losses are taken for them. Each has its own side, so everyone may attack them.
+- **Weapons.** `Scenario.techEffects` gives each weapon (三國: stratagem) a change to one unit type's attack, defence or move.
+- **Words.** An era's locale files may replace shared words (三國 says 郡府 for industrial complex, 運船 for transport). Changing era restores the shared words before loading the new era's.
 
 The movement and combat rules in `src/engine/game.ts` are still mostly those of the inherited game (transports, carriers, submarines, AA guns, strategic bombing). They are shared by every era for now; step 3 splits them into a common core and per-era rule modules (sieges, generals, river warfare) as 三國 needs them.
 

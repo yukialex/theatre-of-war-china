@@ -23,9 +23,16 @@ export function createGame(seed = Date.now() % 2147483647, options: Options = {}
   for (const t of MAP.territories) { owner[t.id] = t.owner; if (t.ic) ic[t.id] = 'orig'; }
   const units: Unit[] = [];
   let id = 1;
-  for (const f of SCN.factions) for (const [at, spec] of Object.entries(f.setup)) {
+  const generalType = Object.keys(SCN.units).find(t => SCN.units[t].tags?.includes('general'));
+  for (const f of [...SCN.factions, ...SCN.minors ?? []]) for (const [at, spec] of Object.entries(f.setup)) {
     const carriers: Unit[] = [];
-    for (const part of spec.split(' ')) {
+    for (const part of spec.split(' ').filter(Boolean)) {
+      if (part[0] === '@') {
+        const g = part.slice(1);
+        if (!generalType || !SCN.generals?.[g]) throw new Error(`Unknown general ${g} in the set-up of ${f.id}`);
+        units.push({ id: id++, type: generalType, owner: f.id, at, moved: 0, name: g });
+        continue;
+      }
       const type = SCN.codes[part[0]], n = +part.slice(1);
       if (!type) throw new Error(`Unknown unit code ${part[0]} in the set-up of ${f.id}`);
       for (let k = 0; k < n; k++) {

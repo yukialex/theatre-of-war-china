@@ -2,8 +2,8 @@ import './ui/style.css';
 import type { Buyable, Command, DiceRoll, GameEvent, GameState, Options, Power, Unit, UnitType } from './engine/types';
 import { createGame, nationalProduction } from './engine/setup';
 import { apply, currentPower, describeDecision, enemiesAt, friendlyTerritory, individualScores, pickLosses } from './engine/game';
-import { CAPITAL, SCN, SIDE, TURN_ORDER, UNITS, cost, moveValue, isAir, isLand, isSea, RESEARCH_DIE_COST, useScenario } from './engine/rules';
-import { MAP, TERRITORY, ZONE, allNeighbors, canalNeighbors, coastOf, isTerritory, isZone, landNeighbors, seaNeighbors } from './engine/board';
+import { CAPITAL, SCN, SIDE, TURN_ORDER, UNITS, cost, moveValue, isAir, isLand, isSea, RESEARCH_DIE_COST, useScenario, leadership } from './engine/rules';
+import { MAP, TERRITORY, ZONE, allNeighbors, canalNeighbors, coastOf, isTerritory, isZone, landNeighbors, seaNeighbors, regionMsg } from './engine/board';
 import { SCENARIOS, SCENARIO_LIST } from './scenarios';
 import { MapView } from './ui/mapview';
 import { factionColor, pieceDefs, pieceIcon } from './ui/pieces';
@@ -395,7 +395,7 @@ function renderPanel(p: Power) {
         <div class="btns"><button data-a="research">${esc(t('ui.buy.roll', { n: ui.researchDice, cost: money(ui.researchDice * RESEARCH_DIE_COST) }))}</button></div>`;
       if (G.tech[p].length) h += `<p class="mut">${esc(t('ui.weapons', { list: listText(G.tech[p].map(techName)) }))}</p>`;
       h += trayHtml;
-      h += `<p class="mut" style="margin-top:8px">${t('ui.buy.spent', { spent, left: `<b>${money(G.ipc[p])}</b>` })}</p><div class="buygrid">${([...Object.keys(UNITS), 'ic'] as Buyable[]).filter(k => k !== 'ic' || !G.options.noNewComplexes).map(k => {
+      h += `<p class="mut" style="margin-top:8px">${t('ui.buy.spent', { spent, left: `<b>${money(G.ipc[p])}</b>` })}</p><div class="buygrid">${([...Object.keys(UNITS).filter(k => UNITS[k].buyable !== false), 'ic'] as Buyable[]).filter(k => k !== 'ic' || !G.options.noNewComplexes).map(k => {
         const u = k === 'ic' ? null : UNITS[k as UnitType];
         return `<div class="buy">${pieceIcon(k, p, 44)}<div><div class="nm">${esc(uname(k))}</div><div class="mut">${esc(money(cost(k, G.tech[p])))}${u ? ` · <span title="${esc(t('ui.adm'))}">${esc(t('ui.admShort', { a: u.attack, d: u.defense, m: u.move }))}</span>` : ''}</div></div>
           <div class="st">${stepper('buy', k, G.purchases[k] ?? 0, uname(k))}</div></div>`;
@@ -467,8 +467,13 @@ function renderInfo() {
   const about = isZone(id) ? t('ui.info.sea')
     : owner ? t('ui.info.owned', { who: fname(owner), n: ter.ipc }) + (G.ic[id] ? ' · ' + t(G.ic[id] === 'orig' ? 'ui.info.icOrig' : 'ui.info.icNew') : '')
     : t(G.violated[id] ? 'ui.info.neutralViolated' : 'ui.info.neutral');
+  // 州, terrain and named places, on maps that have them
+  const land = ter && (ter.region || ter.terrain) ? t('ui.info.land', { region: ter.region ? tm(regionMsg(ter.region)) : '', terrain: t('terrain.' + (ter.terrain ?? 'plain')) }) : '';
+  const points = ter?.points?.length ? listText(ter.points.map(pt => t('ui.point.' + pt.kind, { name: pname(pt.id) }))) : '';
+  const gens = G.units.filter(u => u.at === id && u.name).map(u => t('ui.info.general', { name: t('general.' + u.name), who: fname(u.owner), n: leadership(u) }));
   $('info').innerHTML = `<h3>${esc(pname(id))}</h3>
-    <p class="mut">${esc(about)}</p>
+    <p class="mut">${esc(about)}</p>${land ? `<p class="mut">${esc(land)}</p>` : ''}${points ? `<p class="mut">${esc(points)}</p>` : ''}
+    ${gens.length ? `<p>${esc(listText(gens))}</p>` : ''}
     <div class="ulist">${[...by.entries()].map(([k, n]) => { const [o, ty, c] = k.split(':'); return `<div class="row">${pieceIcon(ty as UnitType, o as Power, 30, n)}<span class="grow">${esc(t(c ? 'ui.info.pieceAboard' : 'ui.info.piece', { who: fname(o), unit: uname1(ty), n }))}</span></div>`; }).join('') || `<p class="mut">${esc(t('ui.info.empty'))}</p>`}</div>
     <p class="mut">${esc(t('ui.info.next', { list: listText(nb.map(pname)) }))}</p>`;
 }

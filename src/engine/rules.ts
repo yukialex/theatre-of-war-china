@@ -5,7 +5,7 @@ import type { Scenario, TerrainSpec, UnitSpec } from './scenario';
 import { SCENARIOS, SCENARIO_LIST, DEFAULT_SCENARIO } from '../scenarios';
 import { setMap, terrainOf, borderBetween } from './board';
 import { addAll } from '../i18n/i18n';
-import '../locales';
+import { SHARED } from '../locales';
 
 export type { UnitSpec, TerrainSpec };
 
@@ -46,7 +46,7 @@ export function useScenario(id: string): Scenario {
   if (SCN === s) return s;
   SCN = s;
   TURN_ORDER = s.factions.map(f => f.id);
-  SIDE = Object.fromEntries(s.factions.map(f => [f.id, f.side]));
+  SIDE = Object.fromEntries([...s.factions, ...s.minors ?? []].map(f => [f.id, f.side]));
   CAPITAL = Object.fromEntries(s.factions.map(f => [f.id, f.capital]));
   UNITS = s.units;
   TERRAIN = s.terrain ?? DEFAULT_TERRAIN;
@@ -56,6 +56,7 @@ export function useScenario(id: string): Scenario {
   TECH_TABLE = s.techTable;
   LOSS_ORDER = s.lossOrder;
   setMap(s.map);
+  addAll(SHARED);     // undo the words the previous era replaced
   addAll(s.locales);  // faction and unit ids may repeat between eras: the active era's names win
   return s;
 }
@@ -67,18 +68,28 @@ export function cost(type: Buyable, tech: Tech[]): number {
   const base = type === 'ic' ? IC_COST : UNITS[type].cost;
   return tech.includes('industrial') ? base - 1 : base;
 }
-export function attackValue(type: UnitType, tech: Tech[]): number {
+/** the sum of a value's changes from the era's weapons a faction has */
+function techBonus(type: UnitType, tech: Tech[], key: 'attack' | 'defense' | 'move'): number {
+  let n = 0;
+  if (SCN.techEffects) for (const x of tech) { const e = SCN.techEffects[x]; if (e?.unit === type) n += e[key] ?? 0; }
+  return n;
+}
+export function attackValue(type: UnitType, tech: Tech[] = []): number {
   if (type === 'sub' && tech.includes('superSubs')) return 3;
-  return UNITS[type].attack;
+  return UNITS[type].attack + techBonus(type, tech, 'attack');
 }
-export function defenseValue(type: UnitType, tech: Tech[]): number {
+export function defenseValue(type: UnitType, tech: Tech[] = []): number {
   if (type === 'ftr' && tech.includes('jets')) return 5;
-  return UNITS[type].defense;
+  return UNITS[type].defense + techBonus(type, tech, 'defense');
 }
-export function moveValue(type: UnitType, tech: Tech[]): number {
+export function moveValue(type: UnitType, tech: Tech[] = []): number {
   if (tech.includes('longRange')) { if (type === 'ftr') return 6; if (type === 'bmb') return 8; }
-  return UNITS[type].move;
+  return UNITS[type].move + techBonus(type, tech, 'move');
 }
+/** factions that take turns; minor powers do not */
+export const isPlaying = (p: Power) => TURN_ORDER.includes(p);
+/** a general's leadership, 0 for other units */
+export const leadership = (u: { type: UnitType; name?: string }) => hasTag(u.type, 'general') && u.name ? SCN.generals?.[u.name]?.leadership ?? 0 : 0;
 export const hasTag = (t: UnitType, tag: string) => !!UNITS[t].tags?.includes(tag);
 export const terrainSpec = (space: string): TerrainSpec => TERRAIN[terrainOf(space)] ?? DEFAULT_TERRAIN.plain;
 /** movement points a land unit spends to step into a space: 1, plus the space's terrain cost */
@@ -100,10 +111,7 @@ export function withBonus(need: number, bonus: number): number {
 export const isLand = (t: UnitType) => UNITS[t].domain === 'land';
 export const isAir = (t: UnitType) => UNITS[t].domain === 'air';
 export const isSea = (t: UnitType) => UNITS[t].domain === 'sea';
-/** transport capacity: 1 or 2 infantry, or 1 armor, or 1 AA gun */
+/** a transport holds 2: units of size 1 (infantry) go two to a boat, anything else alone */
 export function cargoFits(cargo: UnitType[]): boolean {
-  if (cargo.length === 0) return true;
-  if (cargo.length === 1) return ['inf', 'arm', 'aa'].includes(cargo[0]);
-  if (cargo.length === 2) return cargo[0] === 'inf' && cargo[1] === 'inf';
-  return false;
+  return cargo.reduce((a, t) => a + (UNITS[t].size ?? 2), 0) <= 2;
 }

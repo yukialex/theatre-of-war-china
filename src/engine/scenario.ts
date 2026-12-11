@@ -6,9 +6,21 @@ import type { MapData } from './board';
 
 export interface UnitSpec {
   cost: number; attack: number; defense: number; move: number; domain: 'land' | 'air' | 'sea';
-  /** abilities: 'cavalry' (slowed and weaker in rough terrain) */
+  /**
+   * abilities: 'cavalry' (weaker attacking into rough terrain), 'blitz' (may move through an empty enemy space
+   * and take it on the way), 'general' (a named leader; see Scenario.generals)
+   */
   tags?: string[];
+  /** room it takes on a transport, which holds 2; default 2 */
+  size?: number;
+  /** false for units that cannot be bought, such as generals */
+  buyable?: boolean;
 }
+
+/** a weapon's effect: changes to one unit type's values */
+export interface TechEffect { unit: UnitType; attack?: number; defense?: number; move?: number }
+/** a named general: leadership is how many of his army's units, times two, fight one better */
+export interface GeneralSpec { faction: Power; leadership: number }
 
 /** what a kind of terrain does: extra movement to enter it, bonus to defenders' dice, change to attacking cavalry */
 export interface TerrainSpec { cost: number; defense: number; cavalry?: number }
@@ -47,6 +59,12 @@ export interface Scenario {
   optionalRules: OptionalRule[];
   /** the faction that the "restricted attack" optional rule holds back in round 1 */
   restrictedAttacker?: Power;
+  /** effects of this era's weapons; the 1942 weapons are built into the engine instead */
+  techEffects?: Record<Tech, TechEffect>;
+  /** minor powers: they hold spaces and defend them, but never take a turn or buy anything */
+  minors?: Faction[];
+  /** the era's generals, by id (names are 'general.<id>'); placed with '@<id>' in a set-up */
+  generals?: Record<string, GeneralSpec>;
   /** weapons each faction starts with, given the chosen optional rules */
   startTech?: (o: Options) => Partial<Record<Power, Tech[]>>;
   /** a winner, if the war is over; production(p) is a faction's current production */

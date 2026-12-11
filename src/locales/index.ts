@@ -3,4 +3,6 @@ import { addAll } from '../i18n/i18n';
 import en from './en.json';
 import zhHant from './zh-Hant.json';
 
-addAll({ en, 'zh-Hant': zhHant });
+/** the shared words; an era may replace some with its own, so they are restored when the era changes */
+export const SHARED = { en, 'zh-Hant': zhHant };
+addAll(SHARED);

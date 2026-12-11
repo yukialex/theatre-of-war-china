@@ -11,7 +11,7 @@ const why = (r: { error?: Parameters<typeof tm>[0] }) => r.error ? tm(r.error, '
 
 /** empty board with a chosen power to move, in a chosen phase */
 function blank(p: Power, phase: GameState['phase'] = 'combatMove'): GameState {
-  const s = createGame(7);
+  const s = createGame(7, {}, 'world1942');
   s.units = [];
   s.turn = TURN_ORDER.indexOf(p);
   s.phase = phase;
@@ -51,13 +51,13 @@ function fightAll(s: GameState): GameState {
 
 describe('set-up', () => {
   it('starting incomes match Classic', () => {
-    const s = createGame(1);
+    const s = createGame(1, {}, 'world1942');
     expect(s.ipc).toEqual({ SU: 24, GE: 32, UK: 30, JP: 25, US: 36 });
     for (const p of TURN_ORDER) expect(nationalProduction(s, p)).toBe(s.ipc[p]);
   });
   it('USSR moves first, then Germany, UK, Japan, USA', () => {
     expect(TURN_ORDER).toEqual(['SU', 'GE', 'UK', 'JP', 'US']);
-    expect(currentPower(createGame(1))).toBe('SU');
+    expect(currentPower(createGame(1, {}, 'world1942'))).toBe('SU');
   });
   it('Switzerland is landlocked; Germany borders Poland', () => {
     expect(coastOf('swi').size).toBe(0);
@@ -67,19 +67,19 @@ describe('set-up', () => {
 
 describe('weapons development and purchase', () => {
   it('research costs 5 per die; a 6 then rolls the weapon', () => {
-    let s = createGame(3); s.turn = 1; s.testDice = [6, 1, 1];
+    let s = createGame(3, {}, 'world1942'); s.turn = 1; s.testDice = [6, 1, 1];
     s = ok(s, { t: 'research', dice: 2 });
     expect(s.ipc.GE).toBe(32 - 10);
     expect(s.tech.GE).toEqual(['jets']);
     expect(no(s, { t: 'research', dice: 1 })).toMatch(/already/);
   });
   it('a weapon already owned is rerolled', () => {
-    let s = createGame(3); s.turn = 1; s.tech.GE = ['jets']; s.testDice = [6, 1, 4];
+    let s = createGame(3, {}, 'world1942'); s.turn = 1; s.tech.GE = ['jets']; s.testDice = [6, 1, 4];
     s = ok(s, { t: 'research', dice: 1 });
     expect(s.tech.GE).toEqual(['jets', 'longRange']);
   });
   it('buying spends IPCs; industrial technology makes units 1 cheaper', () => {
-    let s = createGame(3);
+    let s = createGame(3, {}, 'world1942');
     s = ok(s, { t: 'buy', type: 'inf', count: 3 });
     expect(s.ipc.SU).toBe(24 - 9);
     s.tech.SU = ['industrial'];

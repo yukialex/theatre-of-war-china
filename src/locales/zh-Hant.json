@@ -261,7 +261,7 @@
   "err.combatLand": "進軍時，陸軍必須移入敵方或中立領土。要移入己方領土，請在調動階段進行。",
   "err.blitzNeutral": "坦克不能閃擊穿越中立領土。",
   "err.blitzStop": "{where}有敵軍：坦克必須在那裡停下。",
-  "err.blitzArmor": "只有裝甲部隊可以閃擊。",
+  "err.blitzArmor": "只有快速部隊（裝甲、騎兵）能穿過無人防守的敵方地區繼續前進。",
   "err.notFriendly": "{where}不是己方地區：調動只能在己方領土內進行。",
   "err.holdsEnemy": "{where}有敵軍。",
   "err.shipsAtSea": "船艦只能在海上。",
@@ -351,5 +351,12 @@
   "rules.terrain.title": "地形、河流與關隘",
   "rules.terrain.body": "<p>每個地區都有地形。進入一個地區要花 1 點移動力，再加上地形的額外消耗；不過還沒移動過的部隊總能走一步。</p><p>陸軍渡河後必須停下，在渡口過河則不受限。關隘是穿過山脈邊界的唯一通道。</p><p>陸戰中，守方的命中值加上地形加成；有城池再加 {city}；第一輪若所有攻方都是渡河而來，再加 {river}，都是破關而來則加 {pass}。加成後的命中值不會超過 {cap}。</p><p>佔有一州全部郡，產值加上該州的加成。</p>",
   "rules.col.region": "州",
-  "rules.col.regionBonus": "加成"
+  "rules.col.regionBonus": "加成",
+  "err.notBuyable": "{unit}不能購買。",
+  "ui.info.land": "{region} · {terrain}",
+  "ui.point.city": "城池：{name}",
+  "ui.point.pass": "關隘：{name}",
+  "ui.point.ford": "渡口：{name}",
+  "ui.point.port": "港口：{name}",
+  "ui.info.general": "{who}{name}（統率 {n}）"
 }

@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { createGame } from '../src/engine/setup';
 import { aiPlan, aiStep, odds } from '../src/ai/ai';
 import { apply } from '../src/engine/game';
+import { useScenario } from '../src/engine/rules';
 import type { Command, GameState } from '../src/engine/types';
 
 describe('computer player', () => {
   it('estimates battles sensibly', () => {
+    useScenario('world1942');
     expect(odds(['arm', 'arm', 'arm'], ['inf'], [], [], true).win).toBeGreaterThan(0.95);
     expect(odds(['inf'], ['inf', 'inf', 'inf'], [], [], true).win).toBeLessThan(0.05);
     // planes alone cannot take a territory
@@ -13,7 +15,7 @@ describe('computer player', () => {
   });
 
   it('every planned command is legal at the start of the game', () => {
-    let s = createGame(7);
+    let s = createGame(7, {}, 'world1942');
     let plan = aiPlan(s);
     for (const cmd of plan) {
       const r = apply(s, cmd);
@@ -24,7 +26,7 @@ describe('computer player', () => {
 
   it('plays six full rounds for all five powers without getting stuck', () => {
     for (const seed of [3, 11]) {
-      let s: GameState = createGame(seed);
+      let s: GameState = createGame(seed, {}, 'world1942');
       let q: Command[] = [];
       let n = 0, dice = 0;
       while (!s.winner && s.round <= 6) {

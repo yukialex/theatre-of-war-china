@@ -2,7 +2,7 @@ import type { Battle, Buyable, Command, Decision, DiceRoll, GameEvent, GameState
 import {
   SCN, TURN_ORDER, SIDE, CAPITAL, UNITS, RESEARCH_DIE_COST, NEUTRAL_PENALTY, TECH_TABLE,
   LOSS_ORDER, cost, attackValue, defenseValue, moveValue, isLand, isAir, isSea, cargoFits, useScenario,
-  landPathCost, riverStops, withBonus, terrainSpec, hasTag, BORDER_DEFENSE, CITY_DEFENSE,
+  landPathCost, riverStops, withBonus, terrainSpec, hasTag, BORDER_DEFENSE, CITY_DEFENSE, isPlaying, leadership,
 } from './rules';
 import { TERRITORY, isZone, isTerritory, borderBetween, hasPoint, landNeighbors, seaNeighbors, coastOf, allNeighbors, canalBetween, placeMsg, canalMsg } from './board';
 import { nationalProduction } from './setup';
@@ -27,6 +27,8 @@ export const factionMsg = (p: Power): Msg => m('faction.' + p);
 export const unitMsg = (t: UnitType): Msg => m('unit.' + t);
 export const techMsg = (t: string): Msg => m('tech.' + t);
 export const moneyMsg = (n: number): Msg => m('money', { n });
+/** a unit as a message: a general by name, others by type */
+export const unitName = (u: Unit): Msg => u.name ? m('general.' + u.name) : unitMsg(u.type);
 const P = factionMsg, U = unitMsg, $ = moneyMsg;
 
 function roll(s: GameState): number {
@@ -120,6 +122,7 @@ function buy(c: Ctx, p: Power, type: Buyable, count: number) {
   if (s.owner[CAPITAL[p]] !== p) fail('buyCapitalLost');
   if (type === 'ic' && s.options.noNewComplexes) fail('buyNoComplexes');
   if (type !== 'ic' && !UNITS[type]) fail('unknownUnit');
+  if (type !== 'ic' && UNITS[type].buyable === false) fail('notBuyable', { unit: U(type) });
   const have = s.purchases[type] ?? 0;
   if (have + count < 0) fail('buyNothing');
   const price = cost(type, s.tech[p]) * count;
@@ -215,7 +218,7 @@ function moveLand(c: Ctx, p: Power, us: Unit[], start: string, path: string[], c
       if (isNeutral(s, mid)) fail('blitzNeutral');
       if (enemiesAt(s, mid, p).length) fail('blitzStop', { where: name(mid) });
       if (!friendlyTerritory(s, mid, p)) {
-        if (us.some(u => u.type !== 'arm')) fail('blitzArmor');
+        if (us.some(u => !hasTag(u.type, 'blitz'))) fail('blitzArmor');
         capture(c, p, mid, 'blitz');
       }
     }
@@ -401,7 +404,7 @@ function destroy(c: Ctx, u: Unit, why: string, p?: Record<string, Param>) {
   const lost = [u, ...s.units.filter(x => x.onTransport === u.id)];
   for (const x of s.units) if (x.onCarrier === u.id) x.onCarrier = undefined;
   s.units = s.units.filter(x => !lost.includes(x));
-  c.ev.push({ kind: 'destroyed', msg: m('lost.' + why, { who: P(u.owner), unit: U(u.type), ...p }), space: u.at });
+  c.ev.push({ kind: 'destroyed', msg: m('lost.' + why, { who: P(u.owner), unit: unitName(u), ...p }), space: u.at });
 }
 
 // ---------- combat ----------
@@ -473,22 +476,36 @@ function rollFor(c: Ctx, b: Battle, who: 'attacker' | 'defender', units: Unit[],
   const s = c.s;
   const dr: DiceRoll = { who, label, dice: [] };
   let hits = 0, subHits = 0;
+  const led = ledUnits(s, units, who);
   for (const u of units) {
-    const tech = s.tech[u.owner];
+    const tech = s.tech[u.owner] ?? [];
     const base = who === 'attacker' ? attackValue(u.type, tech) : defenseValue(u.type, tech);
     if (base <= 0) continue;
     const need = b.kind !== 'land' ? base
       : who === 'defender' ? withBonus(base, isLand(u.type) ? defenseBonus(s, b) : 0)
       : withBonus(base, hasTag(u.type, 'cavalry') ? terrainSpec(b.at).cavalry ?? 0 : 0);
+    const final = led.has(u.id) ? withBonus(need, 1) : need;
     const n = who === 'attacker' && u.type === 'bmb' && tech.includes('heavyBombers') ? 3 : 1;
     for (let k = 0; k < n; k++) {
-      const v = roll(s), hit = v <= need;
-      dr.dice.push({ unit: u.id, type: u.type, value: v, need, hit });
+      const v = roll(s), hit = v <= final;
+      dr.dice.push({ unit: u.id, type: u.type, value: v, need: final, hit });
       if (hit) { if (u.type === 'sub') subHits++; else hits++; }
     }
   }
   if (dr.dice.length) { b.rolls.push(dr); c.ev.push({ kind: 'dice', msg: m('ev.rollIn', { roll: label, where: name(b.at) }), roll: dr, battle: b.id }); }
   return { hits, subHits };
+}
+
+/**
+ * The units a general leads in this roll: the side's best general lifts the hit numbers of
+ * twice his leadership in units by one, weakest first (generals themselves excluded).
+ */
+export function ledUnits(s: GameState, units: Unit[], who: 'attacker' | 'defender'): Set<number> {
+  const best = Math.max(0, ...units.map(leadership));
+  if (!best) return new Set();
+  const value = (u: Unit) => who === 'attacker' ? attackValue(u.type, s.tech[u.owner] ?? []) : defenseValue(u.type, s.tech[u.owner] ?? []);
+  const led = units.filter(u => !hasTag(u.type, 'general') && value(u) > 0).sort((a, b) => value(a) - value(b)).slice(0, 2 * best);
+  return new Set(led.map(u => u.id));
 }
 
 /**
@@ -614,11 +631,12 @@ function askCasualties(c: Ctx, b: Battle, on: 'attacker' | 'defender', count: nu
   const by = on === 'attacker' ? b.attacker : defendingPower(s, b);
   const n = Math.min(count, pool.length);
   if (!n) return;
+  const auto = !isPlaying(by); // a minor power: losses are taken for it
   const apply = (ids: number[]) => {
     if (mode === 'mark') b.defenderLosses.push(...ids);
     else for (const id of ids) { const u = unitById(s, id); if (u) destroy(c, u, 'destroyed'); }
   };
-  if (n === pool.length || new Set(pool.map(u => u.type)).size === 1) { apply(pickLosses(pool, n).map(u => u.id)); return; }
+  if (auto || n === pool.length || new Set(pool.map(u => u.type + (u.name ?? ''))).size === 1) { apply(pickLosses(pool, n).map(u => u.id)); return; }
   s.decision = { kind: 'casualties', battle: b.id, by, count: n, eligible: pool.map(u => u.id), note: m(mode === 'mark' ? 'note.mark' : 'note.remove') };
   (s.decision as Decision & { mode?: string }).mode = mode;
 }

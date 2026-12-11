@@ -1,0 +1,124 @@
+// 三國, 209: after the Red Cliffs. Wei (曹操) against the Sun–Liu alliance (孫權's 吳 and 劉備's 蜀),
+// with five minor powers holding the rest of the realm.
+//
+// Unit ids are roles the engine knows: inf (cheap foot that rides two to a boat), arm (fast, blitzing),
+// tr (transport), bb (warship that supports landings). bow, mc and gen are this era's own.
+import type { Faction, Scenario } from '../../engine/scenario';
+import type { MapData } from '../../engine/board';
+import type { GameState } from '../../engine/types';
+import { m } from '../../i18n/i18n';
+import map from './map.json';
+import places from './places.json';
+import en from './locales/en.json';
+import zhHant from './locales/zh-Hant.json';
+import { PIECES } from './pieces';
+
+/** Wei wins by taking both; the alliance by taking Wei's capital */
+const ALLIED_CAPITALS = ['danyang', 'changsha'], WEI_CAPITAL = 'yingchuan';
+/** with the turn limit: the round the war is decided, and the walled cities the alliance needs then */
+export const TURN_LIMIT = 15, CITY_TARGET = 5;
+
+const SIDES: Record<string, string> = { wei: 'wei', wu: 'sunliu', shu: 'sunliu' };
+const mapData = map as unknown as MapData;
+/** walled cities held by the alliance */
+export function allianceCities(s: Pick<GameState, 'owner'>): number {
+  return mapData.territories.filter(t => t.points?.some(p => p.kind === 'city') && SIDES[s.owner[t.id] ?? ''] === 'sunliu').length;
+}
+
+const minor = (id: string, color: string, light: string, dark: string, setup: Record<string, string>): Faction =>
+  ({ id, side: 'minor:' + id, capital: '', color, light, dark, setup, defaultPlayer: 'ai' });
+
+export const sanguo: Scenario = {
+  id: 'sanguo',
+  sides: ['wei', 'sunliu'],
+  // Codes: i infantry, b crossbowmen, a cavalry, t troop boat, m assault junk, B tower ship; @name a general.
+  factions: [
+    {
+      id: 'wei', side: 'wei', capital: WEI_CAPITAL, color: '#3d5f91', light: '#b8c7df', dark: '#1d3354', defaultPlayer: 'ai',
+      setup: {
+        yingchuan: 'i3 b1 a1 @caocao', henan: 'i2', weijun: 'i2 a1 @zhanghe', chenliu: 'i1', runan: 'i2', liang: 'i1', pei: 'i1',
+        jingzhao: 'i2 a2 @xiahouyuan', fufeng: 'i1 a1', hongnong: 'i1', pingyi: 'i1', hedong: 'i1',
+        nanyang: 'i2 a1 @xuhuang', xiangyang: 'i3 b1 a1 @caoren', r_han: 't1',
+        jiujiang: 'i3 b1 @zhangliao', xiapi: 'i1', guangling: 'i1', pengcheng: 'i1', donghai: 'i1',
+        taiyuan: 'i1', shangdang: 'i1', changshan: 'i1', zhuo: 'i1', guangyang: 'i1', qi: 'i1', jinan: 'i1', dongjun: 'i1',
+      },
+    },
+    {
+      id: 'wu', side: 'sunliu', capital: 'danyang', color: '#a8402f', light: '#ebb9ad', dark: '#5c1d13', defaultPlayer: 'ai',
+      setup: {
+        danyang: 'i2 b1 @sunquan', wujun: 'i2', kuaiji: 'i1', yuzhang: 'i1', poyang: 'i1', xindu: 'i1',
+        nanjun: 'i2 b1 a1 @zhouyu @ganning', lujiang: 'i2 @lumeng',
+        r_jing: 'B1 t1', r_ruxu: 'm1 t1', r_jiangkou: 'm1',
+      },
+    },
+    {
+      id: 'shu', side: 'sunliu', capital: 'changsha', color: '#3f7d3a', light: '#bfe1b2', dark: '#1d4a1a', defaultPlayer: 'human',
+      setup: {
+        changsha: 'i2 b1 @liubei @huangzhong', jiangxia: 'i2 a1 @guanyu', wuling: 'i1 @zhangfei', lingling: 'i1 @zhugeliang',
+        guiyang: 'i1 @zhaoyun', r_xiakou: 'm1 t1',
+      },
+    },
+  ],
+  minors: [
+    minor('liuzhang', '#a8933a', '#e8dca6', '#5a4c12', {
+      shujun: 'i3 b1', guanghan: 'i2', bajun: 'i2 @yanyan', badong: 'i1 b1', baxi: 'i1', qianwei: 'i1', hanjia: 'i1',
+      yuexi: 'i1', zangke: 'i1', yizhoujun: 'i1', yongchang: 'i1',
+    }),
+    minor('zhanglu', '#7a4f99', '#d9c6e8', '#3e2257', { hanzhong: 'i3 b1' }),
+    minor('xiliang', '#8a6440', '#e0ccb4', '#4b3218', {
+      hanyang: 'i1 a2 @machao', jincheng: 'i1 a1 @hansui', longxi: 'i1 a1', anding: 'a1', beidi: 'a1', wudu: 'i1',
+      xiping: 'i1', wuwei: 'i1', zhangye: 'i1', jiuquan: 'i1',
+    }),
+    minor('gongsun', '#2f8483', '#b4dfdd', '#124847', { liaodong: 'i3 a1' }),
+    minor('shixie', '#b87a33', '#f1d4aa', '#63400f', { jiaozhi: 'i2', nanhai: 'i1', cangwu: 'i1', yulin: 'i1', hepu: 'i1', jiuzhen: 'i1' }),
+  ],
+  generals: {
+    caocao: { faction: 'wei', leadership: 3 }, caoren: { faction: 'wei', leadership: 2 }, zhangliao: { faction: 'wei', leadership: 2 },
+    xiahouyuan: { faction: 'wei', leadership: 2 }, xuhuang: { faction: 'wei', leadership: 1 }, zhanghe: { faction: 'wei', leadership: 1 },
+    zhouyu: { faction: 'wu', leadership: 3 }, lumeng: { faction: 'wu', leadership: 2 }, sunquan: { faction: 'wu', leadership: 1 },
+    ganning: { faction: 'wu', leadership: 1 },
+    guanyu: { faction: 'shu', leadership: 3 }, liubei: { faction: 'shu', leadership: 2 }, zhangfei: { faction: 'shu', leadership: 2 },
+    zhaoyun: { faction: 'shu', leadership: 2 }, zhugeliang: { faction: 'shu', leadership: 2 }, huangzhong: { faction: 'shu', leadership: 1 },
+    yanyan: { faction: 'liuzhang', leadership: 1 }, machao: { faction: 'xiliang', leadership: 2 }, hansui: { faction: 'xiliang', leadership: 1 },
+  },
+  map: mapData,
+  units: {
+    inf: { cost: 3, attack: 1, defense: 2, move: 1, domain: 'land', size: 1 },
+    bow: { cost: 4, attack: 1, defense: 3, move: 1, domain: 'land', size: 1 },
+    arm: { cost: 5, attack: 3, defense: 2, move: 2, domain: 'land', tags: ['cavalry', 'blitz'] },
+    gen: { cost: 0, attack: 2, defense: 2, move: 2, domain: 'land', size: 1, tags: ['general'], buyable: false },
+    tr: { cost: 6, attack: 0, defense: 1, move: 2, domain: 'sea' },
+    mc: { cost: 8, attack: 2, defense: 2, move: 2, domain: 'sea' },
+    bb: { cost: 14, attack: 3, defense: 3, move: 2, domain: 'sea' },
+  },
+  codes: { i: 'inf', b: 'bow', a: 'arm', t: 'tr', m: 'mc', B: 'bb' },
+  lossOrder: ['tr', 'inf', 'bow', 'mc', 'arm', 'bb', 'gen'],
+  techTable: ['liannu', 'pili', 'tieqi', 'bazhen', 'muniu', 'doujian'],
+  techEffects: {
+    liannu: { unit: 'bow', attack: 1 }, pili: { unit: 'inf', attack: 1 }, tieqi: { unit: 'arm', attack: 1 },
+    bazhen: { unit: 'inf', defense: 1 }, muniu: { unit: 'inf', move: 1 }, doujian: { unit: 'bb', attack: 1 },
+  },
+  icCost: 15,
+  researchDieCost: 5,
+  neutralPenalty: 0,
+  optionalRules: [{ id: 'turnLimit', default: true }],
+  victory(s, endOfRound) {
+    const side = (t: string) => SIDES[s.owner[t] ?? ''];
+    if (ALLIED_CAPITALS.every(t => side(t) === 'wei')) return { side: 'wei', reason: m('sg.win.wei') };
+    if (side(WEI_CAPITAL) === 'sunliu') return { side: 'sunliu', reason: m('sg.win.allies') };
+    if (endOfRound && s.options.turnLimit && s.round >= TURN_LIMIT) {
+      const n = allianceCities(s);
+      return n >= CITY_TARGET
+        ? { side: 'sunliu', reason: m('sg.win.citiesAllies', { round: s.round, n }) }
+        : { side: 'wei', reason: m('sg.win.citiesWei', { round: s.round, n, target: CITY_TARGET }) };
+    }
+    return null;
+  },
+  statusLine: s => s.options.turnLimit
+    ? m('sg.status', { n: allianceCities(s), target: CITY_TARGET, round: s.round, limit: TURN_LIMIT })
+    : m('sg.statusOpen', { n: allianceCities(s) }),
+  pieces: PIECES,
+  ai: { navalPowers: ['wu'] },
+  locales: { en: { ...en, ...places.en }, 'zh-Hant': { ...zhHant, ...places['zh-Hant'] } },
+  ruleSections: ['goal', 'turn', 'units', 'generals', 'terrain', 'water', 'minors', 'tech', 'controls'],
+};

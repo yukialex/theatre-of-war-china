@@ -225,7 +225,7 @@ class Ctx {
     if (s.owner[cap] !== p) return;
     let money = s.ipc[p];
     let slots = Object.keys(s.ic).reduce((a, t) => a + Math.min(99, placementCapacity(s, p, t)), 0);
-    const buy = (t: UnitType) => { if (slots <= 0 || cost(t, tech) > money) return false; if (!this.try({ t: 'buy', type: t, count: 1 })) return false; money -= cost(t, tech); slots--; return true; };
+    const buy = (t: UnitType) => { if (!UNITS[t] || UNITS[t].buyable === false || slots <= 0 || cost(t, tech) > money) return false; if (!this.try({ t: 'buy', type: t, count: 1 })) return false; money -= cost(t, tech); slots--; return true; };
     const threatened = this.danger(cap) > 0.15;
     // transports for powers whose armies must cross the sea
     const fd = this.frontDist();
@@ -244,14 +244,17 @@ class Ctx {
         if (!near) continue;
         if (enemySide(u.owner, p)) enemyNavy += attackValue(u.type, s.tech[u.owner]); else if (isSea(u.type)) ownNavy += defenseValue(u.type, s.tech[u.owner]);
       }
-      if (enemyNavy > ownNavy && money >= 30 && (fd[coastalIcs[0]] ?? 99) > 2) buy(enemyNavy > 8 ? 'bb' : 'sub');
+      // the cheapest fighting ship, where the era has no submarines
+      const light = UNITS.sub ? 'sub' : Object.keys(UNITS).filter(t => isSea(t) && t !== 'tr' && UNITS[t].attack > 0).sort((a, b) => UNITS[a].cost - UNITS[b].cost)[0];
+      if (enemyNavy > ownNavy && money >= 30 && (fd[coastalIcs[0]] ?? 99) > 2) buy(enemyNavy > 8 ? 'bb' : light);
     }
     const ftrs = this.mine().filter(u => u.type === 'ftr').length;
     if (!threatened && money >= 27 && ftrs < 10) buy('ftr');
     // the rest in land units: about two infantry for each armor
     let inf = 0, arm = 0;
     for (let guard = 0; guard < 60 && money >= cost('inf', tech) && slots > 0; guard++) {
-      const t: UnitType = !threatened && arm < inf && money >= cost('arm', tech) ? 'arm' : 'inf';
+      // a threatened capital gets the best defenders the era has (crossbowmen), otherwise infantry
+      const t: UnitType = !threatened && arm < inf && money >= cost('arm', tech) ? 'arm' : threatened && UNITS.bow && inf % 2 && money >= cost('bow', tech) ? 'bow' : 'inf';
       if (!buy(t)) break;
       if (t === 'inf') inf++; else arm++;
     }

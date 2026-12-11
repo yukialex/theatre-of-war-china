@@ -6,7 +6,8 @@ import { SCN } from '../engine/rules';
 import { SCENARIO_LIST } from '../scenarios';
 
 // faction ids are unique across scenarios, so a faction's colours can be found even outside the active one
-const faction = (p: Power): Faction | undefined => SCN.factions.find(f => f.id === p) ?? SCENARIO_LIST.flatMap(x => x.factions).find(f => f.id === p);
+const faction = (p: Power): Faction | undefined => [...SCN.factions, ...SCN.minors ?? []].find(f => f.id === p)
+  ?? SCENARIO_LIST.flatMap(x => [...x.factions, ...x.minors ?? []]).find(f => f.id === p);
 export const factionColor = (p: Power) => faction(p)?.color ?? '#777';
 export const factionLight = (p: Power) => faction(p)?.light ?? '#ccc';
 export const factionDark = (p: Power) => faction(p)?.dark ?? '#333';

@@ -23,7 +23,7 @@ test('balance report', () => {
     console.log(`START  ${p}     ${nationalProduction(s0, p)}      ${value(s0, p)}   ${value(s0, p, t => UNITS[t].domain === 'land')}   ${value(s0, p, t => UNITS[t].domain === 'air')}   ${value(s0, p, t => UNITS[t].domain === 'sea')}    ${enemyNext.join(',') || '-'}`);
   }
   const games = Number(process.env.GAMES ?? 20), rounds = Number(process.env.ROUNDS ?? 12);
-  const wins: Record<string, number> = { Allies: 0, Axis: 0, none: 0 };
+  const wins: Record<string, number> = Object.fromEntries([...SCN.sides, 'none'].map(x => [x, 0]));
   const capFall: Record<string, number[]> = Object.fromEntries(Object.values(CAPITAL).map(c => [c, []]));
   const axisShare: number[][] = [];
   const perPower: Record<Power, number[][]> = Object.fromEntries(TURN_ORDER.map(p => [p, []]));

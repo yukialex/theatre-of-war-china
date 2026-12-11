@@ -29,6 +29,7 @@ export interface Unit {
   pendingLanding?: string;    // amphibious landing waiting for a sea battle to clear the zone
   sbr?: boolean;              // bomber flying a strategic bombing raid
   bbSupport?: string;         // battleship giving one-shot support to a landing in this territory
+  name?: string;              // a general's id (Scenario.generals)
 }
 
 export type Decision =
