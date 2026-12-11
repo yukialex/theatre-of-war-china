@@ -388,5 +388,10 @@
   "ui.point.pass": "{name} (pass)",
   "ui.point.ford": "{name} (ford)",
   "ui.point.port": "{name} (port)",
-  "ui.info.general": "{name} of {who} (leadership {n})"
+  "ui.info.general": "{name} of {who} (leadership {n})",
+  "log.siegeEngines": "Siege engines knock down {n} points of wall at {where} ({left} left).",
+  "log.wallsHold": "The walls of {where} take {n} hits ({left} points of wall left).",
+  "log.wallsBreached": "The walls of {where} are breached!",
+  "ui.info.walls": "Walls {n}/{max}",
+  "ui.info.cutOff": "Cut off: mends no walls and pays no income"
 }

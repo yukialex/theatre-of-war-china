@@ -16,6 +16,7 @@ import { diceSound, placeSound, setSound, soundOn } from './ui/sound';
 import { LANGS, LANG_NAME, type Lang, getLang, listText, pickLang, setLang, t, tm } from './i18n/i18n';
 import { fname, money, pname, techName, uname, uname1 } from './ui/names';
 import './locales';
+import { wallStrength, wallsLeft, isCutOff } from './engine/siege';
 
 // ---------- language ----------
 const LANG_KEY = 'tow-lang';
@@ -470,9 +471,11 @@ function renderInfo() {
   // 州, terrain and named places, on maps that have them
   const land = ter && (ter.region || ter.terrain) ? t('ui.info.land', { region: ter.region ? tm(regionMsg(ter.region)) : '', terrain: t('terrain.' + (ter.terrain ?? 'plain')) }) : '';
   const points = ter?.points?.length ? listText(ter.points.map(pt => t('ui.point.' + pt.kind, { name: pname(pt.id) }))) : '';
+  const wmax = isTerritory(id) ? wallStrength(id) : 0;
+  const walls = wmax ? t('ui.info.walls', { n: wallsLeft(G, id), max: wmax }) + (isCutOff(G, id) ? ' · ' + t('ui.info.cutOff') : '') : '';
   const gens = G.units.filter(u => u.at === id && u.name).map(u => t('ui.info.general', { name: t('general.' + u.name), who: fname(u.owner), n: leadership(u) }));
   $('info').innerHTML = `<h3>${esc(pname(id))}</h3>
-    <p class="mut">${esc(about)}</p>${land ? `<p class="mut">${esc(land)}</p>` : ''}${points ? `<p class="mut">${esc(points)}</p>` : ''}
+    <p class="mut">${esc(about)}</p>${land ? `<p class="mut">${esc(land)}</p>` : ''}${points ? `<p class="mut">${esc(points)}</p>` : ''}${walls ? `<p>${esc(walls)}</p>` : ''}
     ${gens.length ? `<p>${esc(listText(gens))}</p>` : ''}
     <div class="ulist">${[...by.entries()].map(([k, n]) => { const [o, ty, c] = k.split(':'); return `<div class="row">${pieceIcon(ty as UnitType, o as Power, 30, n)}<span class="grow">${esc(t(c ? 'ui.info.pieceAboard' : 'ui.info.piece', { who: fname(o), unit: uname1(ty), n }))}</span></div>`; }).join('') || `<p class="mut">${esc(t('ui.info.empty'))}</p>`}</div>
     <p class="mut">${esc(t('ui.info.next', { list: listText(nb.map(pname)) }))}</p>`;

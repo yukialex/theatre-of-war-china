@@ -62,6 +62,8 @@ export interface GameState {
   version: 1;
   /** the scenario (era) this game is played in */
   scenario: string;
+  /** wall damage by walled city (eras with siege rules); missing means intact */
+  walls?: Record<string, number>;
   rng: number;
   options: Options;
   round: number;

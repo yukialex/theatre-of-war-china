@@ -45,6 +45,8 @@ export interface Scenario {
   sides: Side[];
   map: MapData;
   units: Record<UnitType, UnitSpec>;
+  /** siege rules for walled cities: wall strength, and the stratagem that makes siege engines hit harder */
+  siege?: SiegeSpec;
   /** the terrain table; the engine's DEFAULT_TERRAIN when absent */
   terrain?: Record<string, TerrainSpec>;
   /** one-letter codes used in the set-up strings */
@@ -79,4 +81,11 @@ export interface Scenario {
   locales: Partial<Record<Lang, Table>>;
   /** sections of the rules guide, in order: message keys 'rules.<id>.title' and 'rules.<id>.body' */
   ruleSections: string[];
+}
+
+export interface SiegeSpec {
+  /** points of wall each walled city has: hits the walls absorb before the garrison is hurt */
+  walls: number;
+  /** a stratagem with which each siege engine knocks down one more point of wall a round */
+  engineTech?: Tech;
 }

@@ -40,7 +40,7 @@ What an era can add beyond factions and units:
 - **Weapons.** `Scenario.techEffects` gives each weapon (三國: stratagem) a change to one unit type's attack, defence or move.
 - **Words.** An era's locale files may replace shared words (三國 says 郡府 for industrial complex, 運船 for transport). Changing era restores the shared words before loading the new era's.
 
-The movement and combat rules in `src/engine/game.ts` are still mostly those of the inherited game (transports, carriers, submarines, AA guns, strategic bombing). They are shared by every era for now; step 3 splits them into a common core and per-era rule modules (sieges, generals, river warfare) as 三國 needs them.
+The movement and combat rules in `src/engine/game.ts` are still mostly those of the inherited game (transports, carriers, submarines, AA guns, strategic bombing). They are shared by every era for now; step 3 splits them into a common core and per-era rule modules (sieges, generals, river warfare) as 三國 needs them. The first such module is `src/engine/siege.ts` (walls, siege engines, cut-off cities), switched on by `Scenario.siege`; units tagged `siege` are siege engines.
 
 ### Map features (step 2)
 
@@ -83,6 +83,7 @@ src/
   engine/        rules only, no DOM
     types.ts       GameState, Unit, Battle, Decision, Command, events
     scenario.ts    what an era supplies to the engine
+    siege.ts       walls of walled cities, siege engines, cut-off cities
     rules.ts       the active era (useScenario), unit values, costs, weapons
     board.ts       the active era's map graph: land borders, coasts, sea links, canals
     setup.ts       createGame() from the era's set-up, national production

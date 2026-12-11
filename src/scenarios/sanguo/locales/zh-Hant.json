@@ -35,7 +35,7 @@
   "tech.liannu": "連弩",
   "tech.liannu.text": "弓弩手進攻 +1。",
   "tech.pili": "霹靂車",
-  "tech.pili.text": "步兵進攻 +1。",
+  "tech.pili.text": "衝車進攻 +1，每回合各毀城牆 2 點。",
   "tech.tieqi": "鐵騎",
   "tech.tieqi.text": "騎兵進攻 +1。",
   "tech.bazhen": "八陣圖",
@@ -128,5 +128,8 @@
   "ui.move.nonCombatHelp": "沒有參戰的部隊可移入己方的郡或水域。",
   "ui.info.neutral": "無主之地",
   "ui.track.buy": "謀略與徵兵",
-  "ui.buy.researchDice": "謀略骰"
+  "ui.buy.researchDice": "謀略骰",
+  "unit.siege": "衝車",
+  "rules.siege.title": "城池與攻城",
+  "rules.siege.body": "<p>每座城池（洛陽、許、鄴、長安、成都、建業、襄陽、江陵、合肥等）有<b>城牆 {walls} 點</b>。只要城牆還在，守軍就有城池加成（{city}）；攻城時，城牆先承受攻方的命中：每次命中毀掉一點城牆，而不是殺死守軍。</p><p><b>衝車</b>造價 4，移動 1，一艘運船只能載一輛。攻打城池時，每回合開打前，每輛衝車先毀掉一點城牆；有「霹靂車」謀略則毀兩點。</p><p>損毀會保留。攻城失敗，城牆仍然殘破；城主每回合開始時只修一點（小勢力在每輪開始時修）。</p><p>城池周圍陸路相鄰的郡全被敵方佔領時，就成了<b>孤城</b>：孤城不修城牆，也不給城主收入。先圍城，再攻城。</p>"
 }

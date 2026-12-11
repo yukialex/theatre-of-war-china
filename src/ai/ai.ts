@@ -2,7 +2,8 @@
 // is checked by the engine like a human's, so the computer cannot break the rules.
 import type { Buyable, Command, GameState, Power, Tech, Unit, UnitType } from '../engine/types';
 import { apply, currentPower, enemiesAt, friendlyTerritory, isNeutral, pickLosses, placementCapacity, attackersOf, defendersOf } from '../engine/game';
-import { CAPITAL, LOSS_ORDER, SCN, SIDE, UNITS, attackValue, cost, defenseValue, isAir, isLand, isSea, moveValue } from '../engine/rules';
+import { CAPITAL, LOSS_ORDER, SCN, SIDE, UNITS, attackValue, cost, defenseValue, isAir, isLand, isSea, moveValue, hasTag } from '../engine/rules';
+import { wallsLeft } from '../engine/siege';
 import { TERRITORY, ZONE, allNeighbors, canalNeighbors, coastOf, isTerritory, isZone, landNeighbors, seaNeighbors } from '../engine/board';
 
 const enemySide = (a: Power, b: Power) => SIDE[a] !== SIDE[b];
@@ -44,21 +45,28 @@ function removeHits(a: UnitType[], h: number, land: boolean): UnitType[] {
   }
   return a;
 }
-/** chance that the attack wins (and, on land, that a land unit survives to take the territory) */
-export function odds(att: UnitType[], def: UnitType[], ta: Tech[], td: Tech[], land: boolean, trials = 160): { win: number; left: number; lost: number } {
+/**
+ * chance that the attack wins (and, on land, that a land unit survives to take the territory);
+ * `walls` is the points of wall left at a walled city: they soak up hits and lift defenders by one
+ */
+export function odds(att: UnitType[], def: UnitType[], ta: Tech[], td: Tech[], land: boolean, trials = 160, walls = 0): { win: number; left: number; lost: number } {
   const aa = land && def.includes('aa');
   def = def.filter(t => t !== 'aa');
   if (!def.length) return { win: att.some(t => !land || isLand(t)) ? 1 : 0, left: att.length, lost: 0 };
   if (!att.length) return { win: 0, left: 0, lost: 0 };
   let wins = 0, left = 0, lost = 0;
   const full = att.reduce((x, t) => x + UNITS[t].cost, 0);
+  const bash = SCN.siege?.engineTech && ta.includes(SCN.siege.engineTech) ? 2 : 1;
   for (let i = 0; i < trials; i++) {
-    let a = sortLoss(att), d = sortLoss(def);
+    let a = sortLoss(att), d = sortLoss(def), w = walls;
     if (aa) a = a.filter(t => !isAir(t) || rnd() * 6 >= 1);
     for (let r = 0; r < 12 && a.length && d.length; r++) {
       let ah = 0, dh = 0;
+      if (w > 0) w -= bash * a.filter(t => hasTag(t, 'siege')).length;
       for (const t of a) if (rnd() * 6 < attackValue(t, ta)) ah++;
-      for (const t of d) if (rnd() * 6 < defenseValue(t, td)) dh++;
+      if (w > 0) { const held = Math.min(ah, w); ah -= held; w -= held; }
+      const up = w > 0 ? 1 : 0;
+      for (const t of d) if (rnd() * 6 < Math.min(5, defenseValue(t, td) + up)) dh++;
       d = d.slice(ah);
       a = removeHits(a, dh, land);
     }
@@ -250,6 +258,11 @@ class Ctx {
     }
     const ftrs = this.mine().filter(u => u.type === 'ftr').length;
     if (!threatened && money >= 27 && ftrs < 10) buy('ftr');
+    // a couple of siege engines, in eras with walled cities, for armies not on the defensive
+    if (UNITS.siege && !threatened) {
+      const engines = this.mine().filter(u => u.type === 'siege').length;
+      if (engines < 2 && money >= 20) buy('siege');
+    }
     // the rest in land units: about two infantry for each armor
     let inf = 0, arm = 0;
     for (let guard = 0; guard < 60 && money >= cost('inf', tech) && slots > 0; guard++) {
@@ -294,7 +307,8 @@ class Ctx {
       const hasAA = enemiesAt(s, tg.at, p).some(u => u.type === 'aa');
       const defTypes: UnitType[] = [...defenders.map(u => u.type), ...(hasAA ? ['aa' as UnitType] : [])];
       const prize = (tg.land ? TERRITORY[tg.at].ipc * 3 + tg.value : 0) + defenders.reduce((a, u) => a + UNITS[u.type].cost, 0);
-      const defTech = defenders[0] ? s.tech[defenders[0].owner] : [];
+      const defTech = defenders[0] ? s.tech[defenders[0].owner] ?? [] : [];
+      const walls = tg.land ? wallsLeft(s, tg.at) : 0;
       type Option = { units: Unit[]; cmds: Command[]; strength: number };
       const opts: Option[] = [];
       if (tg.land) {
@@ -353,7 +367,7 @@ class Ctx {
         let o = { win: 0, left: 0, lost: 0 };
         for (const op of ordered) {
           chosen.push(op);
-          o = odds(types(), defTypes, tech, defTech, tg.land, 120);
+          o = odds(types(), defTypes, tech, defTech, tg.land, 120, walls);
           if (o.win >= 0.9) break;
         }
         const need = tg.value >= 20 ? 0.55 : 0.75;
@@ -361,9 +375,9 @@ class Ctx {
         // drop pieces that are not needed
         for (let i = chosen.length - 1; i >= 0 && chosen.length > 1; i--) {
           const keep = chosen.splice(i, 1)[0];
-          if (odds(types(), defTypes, tech, defTech, tg.land, 120).win < Math.max(need, 0.85)) chosen.splice(i, 0, keep);
+          if (odds(types(), defTypes, tech, defTech, tg.land, 120, walls).win < Math.max(need, 0.85)) chosen.splice(i, 0, keep);
         }
-        o = odds(types(), defTypes, tech, defTech, tg.land, 200);
+        o = odds(types(), defTypes, tech, defTech, tg.land, 200, walls);
         // worth it only if what is won outweighs the pieces expected to be lost
         if (o.win * prize < o.lost * 0.8) continue;
       }

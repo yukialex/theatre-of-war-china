@@ -358,5 +358,10 @@
   "ui.point.pass": "關隘：{name}",
   "ui.point.ford": "渡口：{name}",
   "ui.point.port": "港口：{name}",
-  "ui.info.general": "{who}{name}（統率 {n}）"
+  "ui.info.general": "{who}{name}（統率 {n}）",
+  "log.siegeEngines": "衝車撞毀{where}城牆 {n} 點（剩 {left} 點）。",
+  "log.wallsHold": "{where}城牆擋下 {n} 次命中（城牆剩 {left} 點）。",
+  "log.wallsBreached": "{where}城牆被攻破！",
+  "ui.info.walls": "城牆 {n}/{max}",
+  "ui.info.cutOff": "孤城：不修城牆，也沒有收入"
 }

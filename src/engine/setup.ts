@@ -2,6 +2,7 @@ import type { GameState, Options, Power, Unit } from './types';
 import { MAP } from './board';
 import { SCN, TURN_ORDER, useScenario } from './rules';
 import { DEFAULT_SCENARIO } from '../scenarios';
+import { isCutOff } from './siege';
 
 /** the active scenario's optional rules, each at its default */
 export function defaultOptions(): Options {
@@ -10,7 +11,7 @@ export function defaultOptions(): Options {
 
 export function nationalProduction(state: Pick<GameState, 'owner'>, p: Power): number {
   let s = 0;
-  for (const t of MAP.territories) if (state.owner[t.id] === p) s += t.ipc;
+  for (const t of MAP.territories) if (state.owner[t.id] === p && !isCutOff(state, t.id)) s += t.ipc;
   for (const r of MAP.regions ?? []) if (r.bonus && r.spaces.every(t => state.owner[t] === p)) s += r.bonus;
   return s;
 }

@@ -6,6 +6,8 @@ export const PIECES: Record<string, string> = {
   bow: 'M15 9.5a3.4 3.4 0 1 1 0 6.8 3.4 3.4 0 1 1 0-6.8zM11 18h8.5l3.5 6.5h-3.3L18 22v7l5.6 1.6V37h-3.4v-3.6L13 31.5V37H9.6V24zM20 23h16.5v2.4H20zM33 15.5c3 2.8 3 10.2 0 13l-1.5-1.2c2.2-2.4 2.2-8.2 0-10.6z',
   // 騎兵: horse and rider with a lance
   arm: 'M23 4.5a3 3 0 1 1 0 6 3 3 0 1 1 0-6zM20.5 11.5h6l1.4 7.5H19.6zM7 22.5c2.5-2 6-3 10-3h13l3.5-5.5 3 1.2 3.5 3.8-1 2.6-3.6-1.4-1.8 3v4.4l1.4 9.4h-3l-1.8-8.4h-11l-2.6 8.4h-3l1.8-9.6c-2.6-.6-4.4-2-5.6-4l-2 2.4zM29 3.5l1.4.4-6.6 21.6-1.4-.4z',
+  // 衝車: wheeled ram under a sloped roof
+  siege: 'M6 20l9-9h18l9 9v3H6zM9 23h30v9H9zM4 25h8v3H4zM12 26h24v2.5H12zM13 33a4.5 4.5 0 1 1 0 9 4.5 4.5 0 1 1 0-9zM35 33a4.5 4.5 0 1 1 0 9 4.5 4.5 0 1 1 0-9z',
   // 將領: mounted figure under a tall command banner
   gen: 'M13 3.5h2.6v34H13zM15.6 4h17.5l-4.4 6 4.4 6H15.6zM24.5 18.5a3.2 3.2 0 1 1 0 6.4 3.2 3.2 0 1 1 0-6.4zM20 26.5h9.6l2.4 10.5h-3.6l-1.6-6.4-1.4 6.4h-3l-1.4-6.4-1.6 6.4h-2z',
   // 運船: flat-bottomed boat with a square sail

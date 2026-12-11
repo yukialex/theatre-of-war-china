@@ -11,7 +11,7 @@ const esc = (s: string) => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;'
 
 /** numbers the rules text may quote */
 const params = () => ({ icCost: IC_COST, researchCost: RESEARCH_DIE_COST, neutralCost: NEUTRAL_PENALTY,
-  city: '+' + CITY_DEFENSE, river: '+' + BORDER_DEFENSE.river, pass: '+' + BORDER_DEFENSE.pass, cap: BONUS_CAP });
+  city: '+' + CITY_DEFENSE, river: '+' + BORDER_DEFENSE.river, pass: '+' + BORDER_DEFENSE.pass, cap: BONUS_CAP, walls: SCN.siege?.walls ?? 0 });
 const signed = (n: number) => n > 0 ? '+' + n : n < 0 ? '−' + -n : '–';
 
 function unitTable(): string {

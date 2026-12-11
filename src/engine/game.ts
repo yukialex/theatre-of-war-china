@@ -7,6 +7,7 @@ import {
 import { TERRITORY, isZone, isTerritory, borderBetween, hasPoint, landNeighbors, seaNeighbors, coastOf, allNeighbors, canalBetween, placeMsg, canalMsg } from './board';
 import { nationalProduction } from './setup';
 import { m, type Msg, type Param } from '../i18n/i18n';
+import { wallStrength, wallsLeft, damageWalls, engineDamage, repairWalls } from './siege';
 
 // ---------- small helpers ----------
 export const currentPower = (s: GameState): Power => TURN_ORDER[s.turn];
@@ -513,7 +514,8 @@ export function ledUnits(s: GameState, units: Unit[], who: 'attacker' | 'defende
  * and in the first round a river or pass that every attacking land unit came across.
  */
 export function defenseBonus(s: GameState, b: Pick<Battle, 'at' | 'attacker' | 'round'>): number {
-  let bonus = terrainSpec(b.at).defense + (hasPoint(b.at, 'city') ? CITY_DEFENSE : 0);
+  const city = wallStrength(b.at) ? wallsLeft(s, b.at) > 0 : hasPoint(b.at, 'city');
+  let bonus = terrainSpec(b.at).defense + (city ? CITY_DEFENSE : 0);
   if (b.round <= 1) {
     const att = s.units.filter(u => u.at === b.at && u.owner === b.attacker && isLand(u.type) && !u.onTransport);
     if (att.length) bonus += Math.min(...att.map(u => {
@@ -584,9 +586,23 @@ function stepOnce(c: Ctx, b: Battle) {
         return;
       }
       if (b.kind === 'land' && (!D().length || !A().length)) { finishLand(c, b); return; }
+      const walled = b.kind === 'land' && wallsLeft(s, b.at) > 0;
+      if (walled) {
+        // siege engines batter the walls before the assault
+        const engines = A().filter(u => hasTag(u.type, 'siege'));
+        const fell = damageWalls(s, b.at, engines.reduce((x, u) => x + engineDamage(s, u), 0));
+        if (fell) log(c, 'siegeEngines', { where: name(b.at), n: fell, left: wallsLeft(s, b.at) });
+      }
       const shooters = A().filter(u => !(b.kind === 'sea' && u.type === 'sub'));
       const { hits, subHits } = rollFor(c, b, 'attacker', shooters, m('dice.attackerFires'));
-      const total = hits + subHits;
+      let total = hits + subHits;
+      if (walled && total && wallsLeft(s, b.at) > 0) {
+        // the walls take the first hits
+        const held = damageWalls(s, b.at, total);
+        total -= held;
+        log(c, 'wallsHold', { where: name(b.at), n: held, left: wallsLeft(s, b.at) });
+      }
+      if (walled && !wallsLeft(s, b.at)) log(c, 'wallsBreached', { where: name(b.at) });
       if (total) askCasualties(c, b, 'defender', total, false, 'mark');
       return;
     }
@@ -862,6 +878,8 @@ export function beginTurn(c: { s: GameState; ev: GameEvent[] }) {
   s.capturedThisTurn = []; s.rocketUsed = false; s.researchDone = false; s.purchases = {}; s.placedAt = {}; s.battles = [];
   for (const u of s.units) { u.moved = 0; u.phaseMoved = undefined; u.cargoDone = undefined; u.done = undefined; u.from = undefined; u.amphibious = undefined; u.sbr = undefined; }
   s.phase = 'research';
+  // the owner mends its walls (the minor powers at the start of each round)
+  repairWalls(s, o => o === p || (s.turn === 0 && !isPlaying(o)));
   const alive = Object.values(s.owner).includes(p) || s.units.some(u => u.owner === p);
   c.ev.push({ kind: 'phase', msg: m('phase.turn') });
   if (!alive) { log(c, 'outOfWar', { who: P(p) }); endTurn(c as Ctx, p); }

@@ -5,6 +5,7 @@ import { CAPITAL, TURN_ORDER, UNITS } from '../engine/rules';
 import { factionLight, pieceDefs, pieceSvg } from './pieces';
 import { pname } from './names';
 import { t, tm } from '../i18n/i18n';
+import { wallStrength, wallsLeft, isCutOff } from '../engine/siege';
 
 const esc = (s: string) => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]!));
 const zoneLabels = (zs: MapZone[]) => zs.map(z => `<text class="lbl" x="${z.x}" y="${z.y}" text-anchor="middle" font-size="${z.kind === 'river' ? 11 : 10}" font-style="italic" fill="#2f5d6c" stroke="#c4dde2" stroke-width="2.5" opacity=".9" pointer-events="none">${esc(pname(z.id))}</text>`).join('');
@@ -58,14 +59,18 @@ export class MapView {
   }
 
   /** walled cities, passes and fords, drawn at a steady size on screen (k) */
-  private points(k: number): string {
+  private points(k: number, s: GameState): string {
     let h = '';
     for (const t of MAP.territories) for (const p of t.points ?? []) {
       const r = 4.5 * k, w = 1.2 * k;
       const mark = p.kind === 'city' ? `<rect x="${p.x - r}" y="${p.y - r}" width="${2 * r}" height="${2 * r}" fill="#3a3226" stroke="#fdf6e1" stroke-width="${w}"/>`
         : p.kind === 'pass' ? `<path d="M${p.x - 6 * k} ${p.y + 4 * k}L${p.x} ${p.y - 6 * k}L${p.x + 6 * k} ${p.y + 4 * k}Z" fill="#8c2a1c" stroke="#fdf6e1" stroke-width="${w}"/>`
         : `<circle cx="${p.x}" cy="${p.y}" r="${r}" fill="#2f6f8f" stroke="#fdf6e1" stroke-width="${w}"/>`;
-      h += `<g pointer-events="none">${mark}<text class="lbl" x="${p.x + 7 * k}" y="${p.y + 3.5 * k}" font-size="${9.5 * k}" fill="#4a4030" stroke="#fdf6e1" stroke-width="${2.2 * k}">${esc(pname(p.id))}</text></g>`;
+      // damaged walls: a red notch per missing point; a cut-off city gets a red ring
+      const max = p.kind === 'city' ? wallStrength(t.id) : 0, left = max ? wallsLeft(s, t.id) : 0;
+      const dmg = max ? Array.from({ length: max - left }, (_, i) => `<rect x="${p.x - r + i * 3 * k}" y="${p.y - r - 4 * k}" width="${2.2 * k}" height="${3 * k}" fill="#c0392b"/>`).join('') : '';
+      const ring = max && isCutOff(s, t.id) ? `<circle cx="${p.x}" cy="${p.y}" r="${r * 2}" fill="none" stroke="#c0392b" stroke-width="${w * 1.3}" stroke-dasharray="${2 * k} ${1.5 * k}"/>` : '';
+      h += `<g pointer-events="none">${ring}${mark}${dmg}<text class="lbl" x="${p.x + 7 * k}" y="${p.y + 3.5 * k}" font-size="${9.5 * k}" fill="#4a4030" stroke="#fdf6e1" stroke-width="${2.2 * k}">${esc(pname(p.id))}</text></g>`;
     }
     return h;
   }
@@ -101,7 +106,7 @@ export class MapView {
     if (m.selected) outline(m.selected, `fill="none" stroke="#fff" stroke-width="${4 * k}"`);
     this.hl.innerHTML = hl;
 
-    let d = this.points(k);
+    let d = this.points(k, s);
     const caps = new Set(Object.values(CAPITAL));
     for (const t of MAP.territories) {
       const cap = caps.has(t.id), ic = s.ic[t.id];
@@ -118,7 +123,9 @@ export class MapView {
     const here = s.units.filter(u => u.at === at && !u.onTransport);
     if (!here.length) return '';
     const groups = new Map<string, Unit[]>();
-    for (const p of TURN_ORDER) for (const t of Object.keys(UNITS) as UnitType[]) {
+    // factions in turn order first, then minor powers and anyone else present
+    const owners = [...new Set([...TURN_ORDER.filter(p => here.some(u => u.owner === p)), ...here.map(u => u.owner)])];
+    for (const p of owners) for (const t of Object.keys(UNITS) as UnitType[]) {
       const g = here.filter(u => u.owner === p && u.type === t);
       if (g.length) groups.set(p + ':' + t, g);
     }

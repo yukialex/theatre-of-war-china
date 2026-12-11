@@ -38,7 +38,7 @@
   "tech.liannu": "Repeating crossbow",
   "tech.liannu.text": "Crossbowmen attack +1.",
   "tech.pili": "Catapults",
-  "tech.pili.text": "Infantry attack +1.",
+  "tech.pili.text": "Siege engines attack +1 and each knocks down 2 points of wall a round.",
   "tech.tieqi": "Armoured horse",
   "tech.tieqi.text": "Cavalry attack +1.",
   "tech.bazhen": "Eight Formations",
@@ -131,5 +131,8 @@
   "ui.move.nonCombatHelp": "Units that did not move or fight may move into friendly commanderies and waters.",
   "ui.info.neutral": "Unclaimed",
   "ui.track.buy": "Stratagems & buy",
-  "ui.buy.researchDice": "Stratagem dice"
+  "ui.buy.researchDice": "Stratagem dice",
+  "unit.siege": "siege engine",
+  "rules.siege.title": "Walled cities and sieges",
+  "rules.siege.body": "<p>Each walled city (洛陽, 許, 鄴, 長安, 成都, 建業, 襄陽, 江陵, 合肥 and the rest) has <b>{walls} points of wall</b>. While any wall stands, its defenders get the walled-city bonus ({city}), and in an assault the walls take the attacker's hits first: each hit knocks down a point of wall instead of killing a defender.</p><p><b>Siege engines</b> (衝車) cost 4, move 1 and fill a whole troop boat. At the start of every round of an assault on a walled city, each engine knocks down a point of wall before anyone fires; with the 霹靂車 stratagem, two.</p><p>Damage stays. An attack that fails still leaves the walls broken, and they mend only one point at the start of each of the owner's turns (the minor powers' at the start of each round).</p><p>A walled city is <b>cut off</b> when every commandery next to it by land is held by an enemy. A cut-off city mends no walls and pays its owner no income: surround it first, then storm it.</p>"
 }
