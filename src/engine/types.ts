@@ -62,6 +62,8 @@ export interface GameState {
   version: 1;
   /** the scenario (era) this game is played in */
   scenario: string;
+  /** sides changed during the game, such as a faction that broke its alliance; missing means as set up */
+  sides?: Record<Power, Side>;
   /** wall damage by walled city (eras with siege rules); missing means intact */
   walls?: Record<string, number>;
   rng: number;
@@ -104,10 +106,11 @@ export type Command =
   | { t: 'retreat'; to: string | null }
   | { t: 'subWithdraw'; to: string | null }
   | { t: 'place'; type: Buyable; at: string }
+  | { t: 'breakAlliance' }
   | { t: 'endPhase' };
 
 export interface GameEvent {
-  kind: 'log' | 'dice' | 'capture' | 'destroyed' | 'phase' | 'battle' | 'tech' | 'income' | 'victory';
+  kind: 'log' | 'dice' | 'capture' | 'destroyed' | 'phase' | 'battle' | 'tech' | 'income' | 'victory' | 'alliance';
   msg: Msg;
   roll?: DiceRoll;
   battle?: number;

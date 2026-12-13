@@ -27,7 +27,13 @@ export const BONUS_CAP = 5;
 export let SCN: Scenario;
 /** factions in turn order */
 export let TURN_ORDER: Power[];
+/** each faction's side in the game last made current with useSides(): changes when an alliance breaks */
 export let SIDE: Record<Power, Side>;
+let BASE_SIDE: Record<Power, Side>;
+/** make a game's sides current (the set-up's, with any changes the game has recorded) */
+export function useSides(s: { sides?: Record<Power, Side> }) {
+  SIDE = s.sides ? { ...BASE_SIDE, ...s.sides } : { ...BASE_SIDE };
+}
 export let CAPITAL: Record<Power, string>;
 export let UNITS: Record<UnitType, UnitSpec>;
 export let TERRAIN: Record<string, TerrainSpec>;
@@ -46,7 +52,8 @@ export function useScenario(id: string): Scenario {
   if (SCN === s) return s;
   SCN = s;
   TURN_ORDER = s.factions.map(f => f.id);
-  SIDE = Object.fromEntries([...s.factions, ...s.minors ?? []].map(f => [f.id, f.side]));
+  BASE_SIDE = Object.fromEntries([...s.factions, ...s.minors ?? []].map(f => [f.id, f.side]));
+  SIDE = { ...BASE_SIDE };
   CAPITAL = Object.fromEntries(s.factions.map(f => [f.id, f.capital]));
   UNITS = s.units;
   TERRAIN = s.terrain ?? DEFAULT_TERRAIN;

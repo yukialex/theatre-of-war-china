@@ -404,5 +404,16 @@
   "trait.strategist": "strategist",
   "battle.command": "{name} ({n})",
   "battle.commandTip": "Leadership {n}: {count} units hit one better. Traits here: {traits}",
-  "battle.noTraits": "none"
+  "battle.noTraits": "none",
+  "log.allianceBroken": "{who} breaks the {alliance}.",
+  "log.allianceBrokenEarly": "{who} breaks the {alliance} before its term, and pays {cost} for the betrayal.",
+  "log.withdraws": "{who} {unit} withdraws from {from} to {where}.",
+  "lost.interned": "{who} {unit} is interned in {where}",
+  "err.noAlliance": "You are in no alliance that can be broken.",
+  "err.breakWhen": "An alliance can be broken only at the start of your turn, before you buy or move.",
+  "ui.alliance.note": "You fight in the {alliance} with {allies}. Breaking it makes you a side of your own: your armies in their lands attack them this turn, and theirs in yours withdraw.",
+  "ui.alliance.early": "Before round {round} it costs half your treasury ({cost}).",
+  "ui.alliance.free": "Its term is over: breaking it costs nothing.",
+  "ui.alliance.break": "Break the {alliance}",
+  "ui.alliance.confirm": "Break the {alliance}? This cannot be undone. Cost: {cost}."
 }

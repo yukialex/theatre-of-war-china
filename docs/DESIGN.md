@@ -146,7 +146,7 @@ The Han 州: 司隸, 豫, 兗, 徐, 青, 冀, 幽, 并, 涼, 雍, 益, 荊, 揚,
 - **River and naval war:** armies cross the 長江 only by boat or at a ford; naval battles decide who controls each stretch of river.
 - **Sieges (done):** each walled city has 2 points of wall. While any wall stands, defenders get the city bonus (+1), and the walls take the attacker's hits first, one point per hit. Siege engines (衝車: cost 4, attack 1, defence 1, move 1, a whole troop boat each) knock down a point each at the start of every round of an assault, two with the 霹靂車 stratagem (which also gives them +1 attack). Damage stays between turns; the owner mends one point at the start of each of its turns (minor powers at the start of each round). A walled city whose land neighbours are all enemy-held is cut off: it mends nothing and pays no income. The engine part lives in `src/engine/siege.ts` and is switched on by `Scenario.siege`.
 - **Fire attack (火攻):** a once-a-battle option for some generals, stronger in wind and against massed ships.
-- **Alliances:** any two factions may ally for a number of turns; breaking an alliance early costs income or generals' loyalty.
+- **Alliances (孫劉, done):** 吳 and 蜀 start as one side, sworn until round 8. At the start of its turn, before buying or moving, either may break the alliance and become a side of its own; before round 8 that costs half its treasury. Its armies standing in the former ally's 郡 then attack there in this turn's battles (taking any that are unguarded); the former ally's armies in its 郡 withdraw to a neighbouring 郡 of their own, or are interned. Troops aboard a former ally's boats are interned. An alliance cannot be made again. After the break 吳 and 蜀 each win alone: by taking 許, or at the turn limit by holding 5 walled cities and more than the other; 魏 wins otherwise. The computer never breaks an alliance (a shared victory is its own), but treats a former ally as an enemy.
 - **Grain (糧草, optional):** an army far from friendly spaces loses strength.
 
 ### Victory
@@ -166,7 +166,8 @@ The Han 州: 司隸, 豫, 兗, 徐, 青, 冀, 幽, 并, 涼, 雍, 益, 荊, 揚,
    - **3a, done:** 三國 is playable and the default era. 魏 (turns first) against the 孫劉 alliance (吳, then 蜀); five minor powers that defend but never move; 19 generals with leadership 1–3; infantry, crossbowmen, cavalry, troop boats, assault junks and tower ships; six stratagems; seats of government (郡府) where troops are raised; victory by capitals or, with the 15-round limit, by walled cities (the alliance needs 5). In 8 computer-only games the alliance won 5 and 魏 3.
    - **Done in step 3b:** sieges (walls, siege engines, cut-off cities); minor powers' pieces drawn on the map.
    - **Done in step 3c:** general traits (see "Generals" above): 騎戰, 水戰, 攻城, 善守 and 謀略, given to 15 of the 19 generals; shown in the info panel and on the battle board, and counted in the computer's odds. In 8 computer-only games 魏 won 5 and the alliance 3 (4–4 on the same games without traits).
-   - **Still to do in step 3:** alliances that can break (孫劉 over 荊州); winning minor powers over by diplomacy; a computer player that weighs terrain, rivers and generals; more balance runs; then remove the world-war era.
+   - **Done in step 3d:** the 孫劉 alliance can be broken (see "Rules specific to 三國"). Balance unchanged, since the computer keeps faith: 魏 5, alliance 3 in 8 games.
+   - **Still to do in step 3:** winning minor powers over by diplomacy; a computer player that weighs terrain, rivers and generals; more balance runs; then remove the world-war era.
 4. **戰國七雄.** Seven factions, 合縱連橫 alliances, 變法 reforms, chariots.
 5. **明末清初.** Firearms, cannon, 八旗, a roaming rebel faction, historical events.
 6. **國共內戰.** Railways, supply, guerrillas, aircraft and tanks.

@@ -70,6 +70,8 @@ export interface Scenario {
   techEffects?: Record<Tech, TechEffect>;
   /** minor powers: they hold spaces and defend them, but never take a turn or buy anything */
   minors?: Faction[];
+  /** alliances that a member may break at the start of its turn (see breakAlliance in game.ts) */
+  alliances?: AllianceSpec[];
   /** the era's generals, by id (names are 'general.<id>'); placed with '@<id>' in a set-up */
   generals?: Record<string, GeneralSpec>;
   /** weapons each faction starts with, given the chosen optional rules */
@@ -86,6 +88,14 @@ export interface Scenario {
   locales: Partial<Record<Lang, Table>>;
   /** sections of the rules guide, in order: message keys 'rules.<id>.title' and 'rules.<id>.body' */
   ruleSections: string[];
+}
+
+export interface AllianceSpec {
+  /** the side the members share; names are 'side.<id>' */
+  side: Side;
+  members: Power[];
+  /** the round the alliance was sworn to last until: breaking it earlier costs half the breaker's treasury */
+  term: number;
 }
 
 export interface SiegeSpec {

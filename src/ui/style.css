@@ -23,6 +23,8 @@ button {
 button:hover { filter: brightness(1.04); }
 button:disabled { opacity: .45; cursor: default; }
 button.go { background: linear-gradient(#c13a2c, #8f2117); border-color: #6e170f; color: #fff; }
+button.danger { background: #fdf6e1; border-color: #8f2117; color: #8f2117; }
+.alliance { margin-top: 14px; padding-top: 8px; border-top: 1px dashed #b9a575; }
 button:focus-visible, [tabindex]:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
 .app { display: grid; grid-template-rows: auto minmax(0, 1fr); height: 100vh; height: 100dvh; min-height: 520px; overflow: hidden; }
 .top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 8px 14px; color: #f4ead0; background: #1c130cd9; box-shadow: 0 2px 8px #0006; }

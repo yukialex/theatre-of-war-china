@@ -13,17 +13,25 @@ import en from './locales/en.json';
 import zhHant from './locales/zh-Hant.json';
 import { PIECES } from './pieces';
 
-/** Wei wins by taking both; the alliance by taking Wei's capital */
+/** Wei wins by taking both; the alliance (or, once it breaks, Wu or Shu alone) by taking Wei's capital */
 const ALLIED_CAPITALS = ['danyang', 'changsha'], WEI_CAPITAL = 'yingchuan';
-/** with the turn limit: the round the war is decided, and the walled cities the alliance needs then */
+/** with the turn limit: the round the war is decided, and the walled cities a side needs then */
 export const TURN_LIMIT = 15, CITY_TARGET = 5;
+/** the 孫劉 alliance is sworn until this round; breaking it earlier costs half the treasury */
+export const ALLIANCE_TERM = 8;
 
-const SIDES: Record<string, string> = { wei: 'wei', wu: 'sunliu', shu: 'sunliu' };
 const mapData = map as unknown as MapData;
-/** walled cities held by the alliance */
-export function allianceCities(s: Pick<GameState, 'owner'>): number {
-  return mapData.territories.filter(t => t.points?.some(p => p.kind === 'city') && SIDES[s.owner[t.id] ?? ''] === 'sunliu').length;
+/** a faction's side in this game: as set up, unless it has broken the alliance (minor powers: none of these) */
+const SETUP_SIDE: Record<string, string> = { wei: 'wei', wu: 'sunliu', shu: 'sunliu' };
+const sideIn = (s: Pick<GameState, 'sides'>, p: string) => s.sides?.[p] ?? SETUP_SIDE[p];
+/** walled cities held by a side (the game's current sides: the alliance may have broken) */
+export function sideCities(s: Pick<GameState, 'owner' | 'sides'>, side: string): number {
+  return mapData.territories.filter(t => t.points?.some(p => p.kind === 'city') && sideIn(s, s.owner[t.id] ?? '') === side).length;
 }
+/** walled cities held by the Sun–Liu alliance */
+export const allianceCities = (s: Pick<GameState, 'owner' | 'sides'>) => sideCities(s, 'sunliu');
+/** the sides fighting Wei: the alliance, or Wu and Shu each alone once it has broken */
+const rivals = (s: Pick<GameState, 'sides'>) => [...new Set(['wu', 'shu'].map(p => sideIn(s, p)))];
 
 const minor = (id: string, color: string, light: string, dark: string, setup: Record<string, string>): Faction =>
   ({ id, side: 'minor:' + id, capital: '', color, light, dark, setup, defaultPlayer: 'ai' });
@@ -72,6 +80,7 @@ export const sanguo: Scenario = {
     minor('gongsun', '#2f8483', '#b4dfdd', '#124847', { liaodong: 'i3 a1' }),
     minor('shixie', '#b87a33', '#f1d4aa', '#63400f', { jiaozhi: 'i2', nanhai: 'i1', cangwu: 'i1', yulin: 'i1', hepu: 'i1', jiuzhen: 'i1' }),
   ],
+  alliances: [{ side: 'sunliu', members: ['wu', 'shu'], term: ALLIANCE_TERM }],
   // traits: 騎 cavalry, 水 naval, 攻 siege, 守 defender, 謀 strategist
   generals: {
     caocao: { faction: 'wei', leadership: 3, trait: 'strategist' }, caoren: { faction: 'wei', leadership: 2, trait: 'defender' },
@@ -109,22 +118,36 @@ export const sanguo: Scenario = {
   neutralPenalty: 0,
   optionalRules: [{ id: 'turnLimit', default: true }],
   victory(s, endOfRound) {
-    const side = (t: string) => SIDES[s.owner[t] ?? ''];
+    const side = (t: string) => sideIn(s, s.owner[t] ?? '');
     if (ALLIED_CAPITALS.every(t => side(t) === 'wei')) return { side: 'wei', reason: m('sg.win.wei') };
-    if (side(WEI_CAPITAL) === 'sunliu') return { side: 'sunliu', reason: m('sg.win.allies') };
+    const xu = side(WEI_CAPITAL);
+    if (xu === 'sunliu') return { side: 'sunliu', reason: m('sg.win.allies') };
+    if (xu && rivals(s).includes(xu)) return { side: xu, reason: m('sg.win.xu', { who: m('side.' + xu) }) };
     if (endOfRound && s.options.turnLimit && s.round >= TURN_LIMIT) {
-      const n = allianceCities(s);
-      return n >= CITY_TARGET
-        ? { side: 'sunliu', reason: m('sg.win.citiesAllies', { round: s.round, n }) }
-        : { side: 'wei', reason: m('sg.win.citiesWei', { round: s.round, n, target: CITY_TARGET }) };
+      const best = rivals(s).map(x => ({ x, n: sideCities(s, x) })).sort((a, b) => b.n - a.n);
+      if (best[0].n >= CITY_TARGET && (best.length < 2 || best[1].n < best[0].n)) {
+        return best[0].x === 'sunliu'
+          ? { side: 'sunliu', reason: m('sg.win.citiesAllies', { round: s.round, n: best[0].n }) }
+          : { side: best[0].x, reason: m('sg.win.citiesSide', { round: s.round, n: best[0].n, who: m('side.' + best[0].x) }) };
+      }
+      return best.length > 1
+        ? { side: 'wei', reason: m('sg.win.citiesWeiSplit', { round: s.round, target: CITY_TARGET }) }
+        : { side: 'wei', reason: m('sg.win.citiesWei', { round: s.round, n: best[0].n, target: CITY_TARGET }) };
     }
     return null;
   },
-  statusLine: s => s.options.turnLimit
-    ? m('sg.status', { n: allianceCities(s), target: CITY_TARGET, round: s.round, limit: TURN_LIMIT })
-    : m('sg.statusOpen', { n: allianceCities(s) }),
+  statusLine: s => {
+    const r = rivals(s);
+    if (r.length > 1) {
+      const list = r.map(x => m('sg.cityCount', { who: m('side.' + x), n: sideCities(s, x) }));
+      return s.options.turnLimit ? m('sg.statusSplit', { list, target: CITY_TARGET, round: s.round, limit: TURN_LIMIT }) : m('sg.statusSplitOpen', { list });
+    }
+    return s.options.turnLimit
+      ? m('sg.status', { n: allianceCities(s), target: CITY_TARGET, round: s.round, limit: TURN_LIMIT })
+      : m('sg.statusOpen', { n: allianceCities(s) });
+  },
   pieces: PIECES,
   ai: { navalPowers: ['wu'] },
   locales: { en: { ...en, ...places.en }, 'zh-Hant': { ...zhHant, ...places['zh-Hant'] } },
-  ruleSections: ['goal', 'turn', 'units', 'generals', 'terrain', 'siege', 'water', 'minors', 'tech', 'controls'],
+  ruleSections: ['goal', 'turn', 'alliance', 'units', 'generals', 'terrain', 'siege', 'water', 'minors', 'tech', 'controls'],
 };

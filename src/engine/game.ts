@@ -1,7 +1,8 @@
 import type { Battle, Buyable, Command, Decision, DiceRoll, GameEvent, GameState, Power, Result, Unit, UnitType } from './types';
+import type { AllianceSpec } from './scenario';
 import {
   SCN, TURN_ORDER, SIDE, CAPITAL, UNITS, RESEARCH_DIE_COST, NEUTRAL_PENALTY, TECH_TABLE,
-  LOSS_ORDER, cost, attackValue, defenseValue, moveValue, isLand, isAir, isSea, cargoFits, useScenario,
+  LOSS_ORDER, cost, attackValue, defenseValue, moveValue, isLand, isAir, isSea, cargoFits, useScenario, useSides,
   landPathCost, riverStops, withBonus, terrainSpec, hasTag, BORDER_DEFENSE, CITY_DEFENSE, isPlaying, leadership,
 } from './rules';
 import { TERRITORY, isZone, isTerritory, borderBetween, hasPoint, landNeighbors, seaNeighbors, coastOf, allNeighbors, canalBetween, placeMsg, canalMsg } from './board';
@@ -57,13 +58,16 @@ function log(c: Ctx, k: string, p?: Record<string, Param>, kind: GameEvent['kind
 // ---------- public entry ----------
 export function apply(state: GameState, cmd: Command): Result {
   if (SCN.id !== state.scenario) useScenario(state.scenario);
+  useSides(state);
   const c: Ctx = { s: structuredClone(state), ev: [] };
   try {
     if (c.s.winner && cmd.t !== 'endPhase') fail('warOver');
     if (c.s.decision && !['casualties', 'retreat', 'subWithdraw'].includes(cmd.t)) fail('decisionWaiting', { what: describeDecision(c.s.decision) });
     run(c, cmd);
+    useSides(c.s);
     return { ok: true, state: c.s, events: c.ev };
   } catch (e) {
+    useSides(state);
     if (e instanceof RuleError) return { ok: false, error: e.msg, state, events: [] };
     throw e;
   }
@@ -91,7 +95,50 @@ function run(c: Ctx, cmd: Command) {
     case 'retreat': return chooseRetreat(c, cmd.to);
     case 'subWithdraw': return chooseSubWithdraw(c, cmd.to);
     case 'place': return place(c, p, cmd.type, cmd.at);
+    case 'breakAlliance': return breakAlliance(c, p);
     case 'endPhase': return endPhase(c, p);
+  }
+}
+
+// ---------- alliances ----------
+/** the alliance a faction still belongs to, if any: one of the scenario's, not yet broken */
+export function allianceOf(s: Pick<GameState, 'sides'>, p: Power): AllianceSpec | undefined {
+  return SCN.alliances?.find(a => a.members.includes(p) && !s.sides?.[p] && a.members.filter(q => !s.sides?.[q]).length > 1);
+}
+/** what breaking its alliance would cost the faction now: half its treasury before the alliance's term ends */
+export function breakCost(s: Pick<GameState, 'sides' | 'round' | 'ipc'>, p: Power): number {
+  const a = allianceOf(s, p);
+  return a && s.round < a.term ? Math.floor((s.ipc[p] ?? 0) / 2) : 0;
+}
+/** whether the faction to move may break its alliance now: at the start of its turn, before it buys or moves */
+export const canBreakAlliance = (s: GameState) =>
+  !s.winner && !s.decision && (s.phase === 'research' || s.phase === 'purchase') && !Object.values(s.purchases).some(n => n) && !!allianceOf(s, currentPower(s));
+
+/**
+ * The faction to move leaves its alliance and becomes a side of its own. Its armies standing in its former
+ * allies' spaces stay there and fight them in this turn's battles (or take the space if it is unguarded).
+ * The former allies' armies in its spaces withdraw to a neighbouring space of their own side, or are
+ * interned if there is none; troops aboard a former ally's boats are interned too.
+ */
+function breakAlliance(c: Ctx, p: Power) {
+  const s = c.s;
+  const a = allianceOf(s, p);
+  if (!a) fail('noAlliance');
+  if (!canBreakAlliance(s)) fail('breakWhen');
+  const pay = breakCost(s, p);
+  s.ipc[p] -= pay;
+  const former = a!.members.filter(q => q !== p && !s.sides?.[q]);
+  s.sides = { ...s.sides, [p]: p };
+  useSides(s);
+  log(c, pay ? 'allianceBrokenEarly' : 'allianceBroken', { who: P(p), alliance: m('side.' + a!.side), cost: $(pay) }, 'alliance');
+  for (const u of [...s.units]) {
+    if (!s.units.includes(u)) continue;
+    const carrier = u.onTransport !== undefined ? unitById(s, u.onTransport) : undefined;
+    if (carrier && sideOf(carrier.owner) !== sideOf(u.owner)) { destroy(c, u, 'interned', { where: name(u.at) }); continue; }
+    if (!former.includes(u.owner) || !isTerritory(u.at) || s.owner[u.at] !== p) continue;
+    const to = [...landNeighbors(u.at)].find(n => s.owner[n] === u.owner) ?? [...landNeighbors(u.at)].find(n => friendlyTerritory(s, n, u.owner));
+    if (to) { log(c, 'withdraws', { who: P(u.owner), unit: unitName(u), from: name(u.at), where: name(to) }); u.at = to; }
+    else destroy(c, u, 'interned', { where: name(u.at) });
   }
 }
 

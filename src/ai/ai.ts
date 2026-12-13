@@ -2,7 +2,7 @@
 // is checked by the engine like a human's, so the computer cannot break the rules.
 import type { Buyable, Command, GameState, Power, Tech, Unit, UnitType } from '../engine/types';
 import { apply, currentPower, enemiesAt, friendlyTerritory, isNeutral, pickLosses, placementCapacity, attackersOf, defendersOf } from '../engine/game';
-import { CAPITAL, LOSS_ORDER, SCN, SIDE, UNITS, attackValue, cost, defenseValue, isAir, isLand, isSea, moveValue, hasTag } from '../engine/rules';
+import { CAPITAL, LOSS_ORDER, SCN, SIDE, UNITS, attackValue, cost, defenseValue, isAir, isLand, isSea, moveValue, hasTag, useSides } from '../engine/rules';
 import { wallsLeft } from '../engine/siege';
 import { commandOf, commanders, isGeneral, traitOf } from '../engine/generals';
 import { TERRITORY, ZONE, allNeighbors, canalNeighbors, coastOf, isTerritory, isZone, landNeighbors, seaNeighbors } from '../engine/board';
@@ -19,9 +19,11 @@ export function actor(s: GameState): Power { return s.decision ? s.decision.by :
  */
 export function aiPlan(s: GameState): Command[] {
   if (s.winner) return [];
+  useSides(s);
   if (s.decision) return [decide(s)];
   const ctx = new Ctx(s);
   switch (s.phase) {
+    // the computer keeps faith with its allies: a shared victory is its victory too
     case 'research': return [{ t: 'endPhase' }];
     case 'purchase': return ctx.finish(ctx.purchase());
     case 'combatMove': return ctx.finish(ctx.combatMove());
@@ -649,6 +651,7 @@ function seaRoute(s: GameState, p: Power, from: string, goals: Set<string>, max:
 
 /** one computer move: the next command of a fresh or still-valid plan, already applied */
 export function aiStep(s: GameState, queue: Command[]): { cmd: Command; state: GameState; events: import('../engine/types').GameEvent[]; queue: Command[] } | null {
+  useSides(s);
   for (let attempt = 0; attempt < 2; attempt++) {
     if (!queue.length) queue = aiPlan(s);
     while (queue.length) {

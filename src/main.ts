@@ -1,8 +1,8 @@
 import './ui/style.css';
 import type { Buyable, Command, DiceRoll, GameEvent, GameState, Options, Power, Unit, UnitType } from './engine/types';
 import { createGame, nationalProduction } from './engine/setup';
-import { apply, currentPower, describeDecision, enemiesAt, friendlyTerritory, individualScores, pickLosses } from './engine/game';
-import { CAPITAL, SCN, SIDE, TURN_ORDER, UNITS, cost, moveValue, isAir, isLand, isSea, RESEARCH_DIE_COST, useScenario, leadership } from './engine/rules';
+import { apply, currentPower, describeDecision, enemiesAt, friendlyTerritory, individualScores, pickLosses, allianceOf, breakCost, canBreakAlliance } from './engine/game';
+import { CAPITAL, SCN, SIDE, TURN_ORDER, UNITS, cost, moveValue, isAir, isLand, isSea, RESEARCH_DIE_COST, useScenario, useSides, leadership } from './engine/rules';
 import { MAP, TERRITORY, ZONE, allNeighbors, canalNeighbors, coastOf, isTerritory, isZone, landNeighbors, seaNeighbors, regionMsg } from './engine/board';
 import { SCENARIOS, SCENARIO_LIST } from './scenarios';
 import { MapView } from './ui/mapview';
@@ -325,6 +325,7 @@ const PHASES: [GameState['phase'][], string][] = [
 ];
 const phaseLabel = () => { const ph = PHASES.find(([x]) => x.includes(G.phase)); return ph ? t(ph[1]) : ''; };
 function render() {
+  useSides(G); // the sides of the game on screen (undo or a loaded save may differ from the last command's)
   const p = currentPower(G);
   $('who').innerHTML = `${chip(p)} <span>${esc(t('ui.round', { n: G.round }))}</span>`;
   $('track').innerHTML = PHASES.map(([ph, label]) => `<span class="${ph.includes(G.phase) ? 'on' : ''}">${esc(t(label))}</span>`).join('');
@@ -376,6 +377,15 @@ function aiMove() {
   render();
 }
 
+/** the button to break the faction's alliance, at the start of its turn */
+function allianceHtml(p: Power): string {
+  const a = allianceOf(G, p);
+  if (!a || !canBreakAlliance(G) || isAi(p)) return '';
+  const allies = listText(a.members.filter(q => q !== p && SIDE[q] === SIDE[p]).map(fname));
+  const price = breakCost(G, p);
+  return `<div class="alliance"><p class="mut">${esc(t('ui.alliance.note', { alliance: t('side.' + a.side), allies }))} ${esc(price ? t('ui.alliance.early', { cost: money(price), round: a.term }) : t('ui.alliance.free'))}</p>
+    <div class="btns"><button class="danger" data-a="breakAlliance">${esc(t('ui.alliance.break', { alliance: t('side.' + a.side) }))}</button></div></div>`;
+}
 function stepper(action: string, key: string, n: number, label = '') {
   return `<span class="step"><button data-a="${action}" data-k="${key}" data-d="-1" aria-label="${esc(t('ui.fewer', { what: label }))}">−</button><b>${n}</b><button data-a="${action}" data-k="${key}" data-d="1" aria-label="${esc(t('ui.more', { what: label }))}">+</button></span>`;
 }
@@ -404,6 +414,7 @@ function renderPanel(p: Power) {
       }).join('')}</div>`;
     }
     h += `<div class="btns"><button class="go" data-a="end">${esc(t('ui.buy.done'))}</button></div>`;
+    h += allianceHtml(p);
   } else if (G.phase === 'combatMove' || G.phase === 'nonCombatMove') {
     const combat = G.phase === 'combatMove';
     h = `<h2>${esc(t(combat ? 'ui.move.combat' : 'ui.move.nonCombat'))}</h2><p class="mut">${esc(t(combat ? 'ui.move.combatHelp' : 'ui.move.nonCombatHelp'))}</p>`;
@@ -515,6 +526,11 @@ $('panel').addEventListener('click', e => {
     case 'aipause': ai.paused = !ai.paused; render(); break;
     case 'aispeed': ai.fast = !ai.fast; render(); break;
     case 'end': endPhase(); break;
+    case 'breakAlliance': {
+      const a = allianceOf(G, p);
+      if (a && confirm(t('ui.alliance.confirm', { alliance: t('side.' + a.side), cost: money(breakCost(G, p)) }))) exec({ t: 'breakAlliance' });
+      break;
+    }
   }
 });
 function endPhase() {

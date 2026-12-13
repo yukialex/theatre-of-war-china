@@ -39,13 +39,14 @@ test('balance report', () => {
       for (const c in capFall) if (fell[c] === undefined && s.owner[c] !== start[c]) fell[c] = s.round;
       if (s.round !== lastRound) {
         lastRound = s.round;
-        const ax = TURN_ORDER.filter(p => SIDE[p] === side).reduce((a, p) => a + nationalProduction(s, p), 0);
+        const ax = SCN.factions.filter(f => f.side === side).map(f => f.id).reduce((a, p) => a + nationalProduction(s, p), 0);
         const all = TURN_ORDER.reduce((a, p) => a + nationalProduction(s, p), 0);
         share.push(Math.round(ax / all * 100));
         for (const p of TURN_ORDER) (perPower[p][s.round] ??= []).push(nationalProduction(s, p));
       }
     }
-    wins[s.winner?.side ?? 'none']++;
+    const w = s.winner?.side ?? 'none';
+    wins[w] = (wins[w] ?? 0) + 1;
     for (const c in fell) capFall[c].push(fell[c]);
     axisShare.push(share);
     console.log(`GAME ${g}: ${s.winner ? s.winner.side + ' in round ' + s.round : 'no winner'}; ${side} share of production by round: ${share.join(' ')}; capitals lost: ${Object.entries(fell).map(([c, r]) => c + '@' + r).join(' ') || '-'}`);

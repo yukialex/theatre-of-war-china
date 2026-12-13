@@ -1,6 +1,6 @@
 import type { GameState, Options, Power, Unit } from './types';
 import { MAP } from './board';
-import { SCN, TURN_ORDER, useScenario } from './rules';
+import { SCN, TURN_ORDER, useScenario, useSides } from './rules';
 import { DEFAULT_SCENARIO } from '../scenarios';
 import { isCutOff } from './siege';
 
@@ -19,6 +19,7 @@ export function nationalProduction(state: Pick<GameState, 'owner'>, p: Power): n
 /** a new game of a scenario; that scenario becomes the active one */
 export function createGame(seed = Date.now() % 2147483647, options: Options = {}, scenario = DEFAULT_SCENARIO): GameState {
   useScenario(scenario);
+  useSides({});
   const owner: Record<string, Power | null> = {};
   const ic: Record<string, 'orig' | 'new'> = {};
   for (const t of MAP.territories) { owner[t.id] = t.owner; if (t.ic) ic[t.id] = 'orig'; }
