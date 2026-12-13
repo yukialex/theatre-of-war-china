@@ -172,7 +172,7 @@
   "battle.title": "Battle for {where}",
   "battle.titleRaid": "Bombing raid on {where}",
   "battle.round": "Round {n}.",
-  "battle.help": "Each piece rolls one die and hits on its column number or less. Hits are simultaneous: units hit by the attacker sit on the casualty line and still fire back this round.",
+  "battle.help": "Each piece rolls one die and hits on its column number or less. Columns already include walls, terrain and generals (a +1 badge marks a unit a general leads). Hits are simultaneous: units hit by the attacker sit on the casualty line and still fire back this round.",
   "battle.raidAa": "The AA gun fires once at each bomber, then each surviving bomber rolls for damage.",
   "battle.raidNoAa": "No AA gun defends the factories.",
   "battle.aaNote": {
@@ -393,5 +393,7 @@
   "log.wallsHold": "The walls of {where} take {n} hits ({left} points of wall left).",
   "log.wallsBreached": "The walls of {where} are breached!",
   "ui.info.walls": "Walls {n}/{max}",
-  "ui.info.cutOff": "Cut off: mends no walls and pays no income"
+  "ui.info.cutOff": "Cut off: mends no walls and pays no income",
+  "battle.needTip": "hits on {need} (normally {base})",
+  "battle.ledTip": "led by a general: +1"
 }

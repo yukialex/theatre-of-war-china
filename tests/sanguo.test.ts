@@ -1,7 +1,9 @@
 // The 三國 era: set-up, generals, minor powers, stratagems, boats and victory.
 import { describe, it, expect } from 'vitest';
 import { createGame, nationalProduction } from '../src/engine/setup';
-import { apply, ledUnits } from '../src/engine/game';
+import { apply, ledUnits, hitNumbers } from '../src/engine/game';
+import { battleHtml } from '../src/ui/battle';
+import { odds } from '../src/ai/ai';
 import { SCN, TURN_ORDER, SIDE, attackValue, cargoFits, moveValue, useScenario } from '../src/engine/rules';
 import { landNeighbors } from '../src/engine/board';
 import { allianceCities, CITY_TARGET, TURN_LIMIT } from '../src/scenarios/sanguo';
@@ -76,6 +78,36 @@ describe('generals', () => {
     s = ok(s, { t: 'battleStep', battle: s.battles[0].id });
     const att = s.battles[0].rolls.find(r => r.who === 'attacker')!;
     expect(att.dice.find(d => d.unit === i.id)!.need).toBe(2); // infantry attack 1, led: 2
+  });
+  it('show on the battle board: led units sit in the column of the number they really need', () => {
+    let s = blank('wei');
+    s.owner.chenliu = 'wei';
+    const led = [add(s, 'inf', 'wei', 'chenliu'), add(s, 'inf', 'wei', 'chenliu')];
+    const plain = add(s, 'inf', 'wei', 'chenliu'); add(s, 'gen', 'wei', 'chenliu', { name: 'xuhuang' });
+    add(s, 'inf', 'shu', 'liang'); s.owner.liang = 'shu';
+    s = ok(s, { t: 'move', units: s.units.filter(u => u.owner === 'wei').map(u => u.id), path: ['liang'] });
+    s = ok(s, { t: 'endPhase' });
+    const b = s.battles[0];
+    const needs = hitNumbers(s, b, 'attacker', s.units.filter(u => u.owner === 'wei'));
+    expect(led.map(u => needs.get(u.id)!.need)).toEqual([2, 2]);
+    expect(needs.get(plain.id)!.need).toBe(1);
+    const html = battleHtml(s, b, { chosen: new Set(), rolls: [], animate: false });
+    const col = (n: number) => html.split('data-n="' + n + '"').slice(1).map(x => x.split('</div>')[0]).join('');
+    for (const u of led) expect(col(2)).toContain('data-u="' + u.id + '"');
+    expect(col(1)).toContain('data-u="' + plain.id + '"');
+    expect((html.match(/ledmark/g) ?? []).length).toBe(2);
+    // and the dice agree with the board
+    s.testDice = [6, 6, 6, 6, 6];
+    s = ok(s, { t: 'battleStep', battle: b.id });
+    const roll = s.battles[0].rolls.find(r => r.who === 'attacker')!;
+    for (const d of roll.dice) expect(d.need).toBe(needs.get(d.unit)!.need);
+  });
+  it('count in the computer player\'s odds', () => {
+    useScenario('sanguo');
+    const att: UnitType[] = ['inf', 'inf', 'inf', 'inf', 'arm', 'arm'], def: UnitType[] = ['inf', 'inf', 'inf'];
+    const none = odds(att, def, [], [], true, 800).win;
+    expect(odds([...att, 'gen'], def, [], [], true, 800, 0, 6).win).toBeGreaterThan(none);
+    expect(odds(att, [...def, 'gen'], [], [], true, 800, 0, 0, 6).win).toBeLessThan(none);
   });
   it('cannot be bought', () => {
     const s = createGame(1);

@@ -160,7 +160,7 @@
   "battle.title": "{where}之戰",
   "battle.titleRaid": "轟炸{where}",
   "battle.round": "第 {n} 輪。",
-  "battle.help": "每個棋子擲一顆骰子，點數不大於所在欄的數字即命中。雙方同時命中：被攻方擊中的部隊放在傷亡線上，本輪仍會還擊。",
+  "battle.help": "每個棋子擲一顆骰子，點數不大於所在欄的數字即命中。欄位已計入城牆、地形與將領加成（標「+1」的是受將領統率的部隊）。雙方同時命中：被攻方擊中的部隊放在傷亡線上，本輪仍會還擊。",
   "battle.raidAa": "防空炮對每架轟炸機開火一次，倖存的轟炸機再擲骰計算破壞。",
   "battle.raidNoAa": "工廠沒有防空炮保護。",
   "battle.aaNote": "戰鬥開始前，該領土的防空炮會對每架來襲飛機開火一次。",
@@ -363,5 +363,7 @@
   "log.wallsHold": "{where}城牆擋下 {n} 次命中（城牆剩 {left} 點）。",
   "log.wallsBreached": "{where}城牆被攻破！",
   "ui.info.walls": "城牆 {n}/{max}",
-  "ui.info.cutOff": "孤城：不修城牆，也沒有收入"
+  "ui.info.cutOff": "孤城：不修城牆，也沒有收入",
+  "battle.needTip": "命中值 {need}（原為 {base}）",
+  "battle.ledTip": "受將領統率：+1"
 }

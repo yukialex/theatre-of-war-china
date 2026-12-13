@@ -1,8 +1,8 @@
 // The battle board: attacker and defender lined up in columns by the number they need to hit,
 // a casualty line for units that are hit but still fire back, and a dice tray.
 import type { Battle, DiceRoll, GameState, Power, Unit } from '../engine/types';
-import { attackersOf, defendersOf, describeDecision, pickLosses } from '../engine/game';
-import { attackValue, defenseValue, SIDE } from '../engine/rules';
+import { attackersOf, defendersOf, describeDecision, hitNumbers, pickLosses } from '../engine/game';
+import { SIDE } from '../engine/rules';
 import { pieceIcon } from './pieces';
 import { rollHtml } from './dice';
 import { fname, pname, uname } from './names';
@@ -17,12 +17,16 @@ const COLS = [0, 1, 2, 3, 4, 5];
 function sideRow(s: GameState, b: Battle, who: 'attacker' | 'defender', units: Unit[], ui: BattleUi): string {
   const d = s.decision;
   const picking = d && (d.kind === 'casualties' || d.kind === 'aaCasualties') && d.battle === b.id ? new Set(d.eligible) : null;
-  const val = (u: Unit) => who === 'attacker' ? attackValue(u.type, s.tech[u.owner]) : defenseValue(u.type, s.tech[u.owner]);
-  const cell = (u: Unit) => {
-    const cls = ['bunit', picking?.has(u.id) ? 'pick' : '', ui.chosen.has(u.id) ? 'chosen' : ''].join(' ');
-    return `<button class="${cls}" data-u="${u.id}" title="${esc(fname(u.owner) + ' ' + uname(u.type))}" ${picking?.has(u.id) ? '' : 'tabindex="-1"'}>${pieceIcon(u.type, u.owner, 38)}</button>`;
-  };
+  // each unit sits in the column of the number it really needs: walls, terrain and generals included
   const live = units.filter(u => !b.defenderLosses.includes(u.id));
+  const needs = hitNumbers(s, b, who, live);
+  const val = (u: Unit) => needs.get(u.id)!.need;
+  const cell = (u: Unit) => {
+    const h = needs.get(u.id)!;
+    const cls = ['bunit', picking?.has(u.id) ? 'pick' : '', ui.chosen.has(u.id) ? 'chosen' : '', h.led ? 'led' : ''].join(' ');
+    const tip = fname(u.owner) + ' ' + uname(u.type) + (h.need !== h.base ? ' · ' + t('battle.needTip', { base: h.base, need: h.need }) : '') + (h.led ? ' · ' + t('battle.ledTip') : '');
+    return `<button class="${cls}" data-u="${u.id}" title="${esc(tip)}" ${picking?.has(u.id) ? '' : 'tabindex="-1"'}>${pieceIcon(u.type, u.owner, 38)}${h.led ? '<span class="ledmark">+1</span>' : ''}</button>`;
+  };
   const head = who === 'attacker' ? `${esc(t('battle.attacker'))}<br>${esc(fname(b.attacker))}` : `${esc(t('battle.defender'))}<br>${esc(defenderName(s, b))}`;
   return `<div class="bside"><div class="hd">${head}</div>${COLS.map(n =>
     `<div class="col" data-n="${n === 0 ? '–' : n}">${live.filter(u => val(u) === n).map(cell).join('')}</div>`).join('')}</div>`;

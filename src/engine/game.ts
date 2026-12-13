@@ -477,15 +477,11 @@ function rollFor(c: Ctx, b: Battle, who: 'attacker' | 'defender', units: Unit[],
   const s = c.s;
   const dr: DiceRoll = { who, label, dice: [] };
   let hits = 0, subHits = 0;
-  const led = ledUnits(s, units, who);
+  const needs = hitNumbers(s, b, who, units);
   for (const u of units) {
     const tech = s.tech[u.owner] ?? [];
-    const base = who === 'attacker' ? attackValue(u.type, tech) : defenseValue(u.type, tech);
-    if (base <= 0) continue;
-    const need = b.kind !== 'land' ? base
-      : who === 'defender' ? withBonus(base, isLand(u.type) ? defenseBonus(s, b) : 0)
-      : withBonus(base, hasTag(u.type, 'cavalry') ? terrainSpec(b.at).cavalry ?? 0 : 0);
-    const final = led.has(u.id) ? withBonus(need, 1) : need;
+    const final = needs.get(u.id)!.need;
+    if (final <= 0) continue;
     const n = who === 'attacker' && u.type === 'bmb' && tech.includes('heavyBombers') ? 3 : 1;
     for (let k = 0; k < n; k++) {
       const v = roll(s), hit = v <= final;
@@ -495,6 +491,27 @@ function rollFor(c: Ctx, b: Battle, who: 'attacker' | 'defender', units: Unit[],
   }
   if (dr.dice.length) { b.rolls.push(dr); c.ev.push({ kind: 'dice', msg: m('ev.rollIn', { roll: label, where: name(b.at) }), roll: dr, battle: b.id }); }
   return { hits, subHits };
+}
+
+/**
+ * The number each unit needs to hit in this battle right now: its attack or defence value, with the
+ * terrain, walls and river or pass bonus for defenders, the cavalry terrain penalty for attackers,
+ * and +1 for the units a general leads. Used for the dice and shown on the battle board.
+ */
+export function hitNumbers(s: GameState, b: Pick<Battle, 'at' | 'attacker' | 'round' | 'kind'>, who: 'attacker' | 'defender', units: Unit[]): Map<number, { base: number; need: number; led: boolean }> {
+  const led = ledUnits(s, units, who);
+  const out = new Map<number, { base: number; need: number; led: boolean }>();
+  const bonus = b.kind === 'land' && who === 'defender' ? defenseBonus(s, b) : 0;
+  for (const u of units) {
+    const tech = s.tech[u.owner] ?? [];
+    const base = who === 'attacker' ? attackValue(u.type, tech) : defenseValue(u.type, tech);
+    let need = base;
+    if (base > 0 && b.kind === 'land') need = who === 'defender' ? withBonus(base, isLand(u.type) ? bonus : 0)
+      : withBonus(base, hasTag(u.type, 'cavalry') ? terrainSpec(b.at).cavalry ?? 0 : 0);
+    const isLed = base > 0 && led.has(u.id);
+    out.set(u.id, { base, need: isLed ? withBonus(need, 1) : need, led: isLed });
+  }
+  return out;
 }
 
 /**
