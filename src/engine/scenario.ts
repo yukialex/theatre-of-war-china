@@ -70,6 +70,8 @@ export interface Scenario {
   techEffects?: Record<Tech, TechEffect>;
   /** minor powers: they hold spaces and defend them, but never take a turn or buy anything */
   minors?: Faction[];
+  /** winning minor powers over with envoys (see src/engine/diplomacy.ts) */
+  diplomacy?: DiplomacySpec;
   /** alliances that a member may break at the start of its turn (see breakAlliance in game.ts) */
   alliances?: AllianceSpec[];
   /** the era's generals, by id (names are 'general.<id>'); placed with '@<id>' in a set-up */
@@ -88,6 +90,15 @@ export interface Scenario {
   locales: Partial<Record<Lang, Table>>;
   /** sections of the rules guide, in order: message keys 'rules.<id>.title' and 'rules.<id>.body' */
   ruleSections: string[];
+}
+
+export interface DiplomacySpec {
+  /** gold per envoy die */
+  dieCost: number;
+  /** an envoy die wins a point of favour on this number or less, unless the minor power says otherwise */
+  need: number;
+  /** per minor power: the favour that wins it over, and its leanings (a faction's own number to roll; 0: refuses it) */
+  minors: Record<Power, { favour: number; need?: Record<Power, number> }>;
 }
 
 export interface AllianceSpec {

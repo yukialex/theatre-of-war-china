@@ -10,6 +10,7 @@ import { nationalProduction } from './setup';
 import { m, type Msg, type Param } from '../i18n/i18n';
 import { wallStrength, wallsLeft, damageWalls, engineDamage, repairWalls } from './siege';
 import { command, hasTrait } from './generals';
+import { REFUSED, envoyNeed, envoyPhase, envoyTargets, favourNeeded, favourOf } from './diplomacy';
 
 // ---------- small helpers ----------
 export const currentPower = (s: GameState): Power => TURN_ORDER[s.turn];
@@ -96,6 +97,7 @@ function run(c: Ctx, cmd: Command) {
     case 'subWithdraw': return chooseSubWithdraw(c, cmd.to);
     case 'place': return place(c, p, cmd.type, cmd.at);
     case 'breakAlliance': return breakAlliance(c, p);
+    case 'envoy': return envoy(c, p, cmd.minor, cmd.dice);
     case 'endPhase': return endPhase(c, p);
   }
 }
@@ -139,6 +141,46 @@ function breakAlliance(c: Ctx, p: Power) {
     const to = [...landNeighbors(u.at)].find(n => s.owner[n] === u.owner) ?? [...landNeighbors(u.at)].find(n => friendlyTerritory(s, n, u.owner));
     if (to) { log(c, 'withdraws', { who: P(u.owner), unit: unitName(u), from: name(u.at), where: name(to) }); u.at = to; }
     else destroy(c, u, 'interned', { where: name(u.at) });
+  }
+}
+
+// ---------- diplomacy with minor powers ----------
+function envoy(c: Ctx, p: Power, minor: Power, dice: number) {
+  const s = c.s, d = SCN.diplomacy;
+  if (!d) fail('noDiplomacy');
+  if (!envoyPhase(s)) fail(s.envoyDone ? 'envoyDone' : 'envoyWhen');
+  if (favourOf(s, minor, p) === REFUSED) fail('envoyRefused', { who: P(minor) });
+  if (!envoyTargets(s, p).includes(minor)) fail('envoyReach', { who: P(minor) });
+  if (!Number.isInteger(dice) || dice < 1) fail('researchNone');
+  const price = dice * d!.dieCost;
+  if (price > s.ipc[p]) fail('envoyCost', { n: dice, cost: $(price), have: $(s.ipc[p]) });
+  s.ipc[p] -= price;
+  s.envoyDone = true;
+  const need = envoyNeed(minor, p);
+  const dr: DiceRoll = { who: 'attacker', label: m('dice.envoy'), dice: [] };
+  let won = 0;
+  for (let k = 0; k < dice; k++) { const v = roll(s), hit = v <= need; dr.dice.push({ unit: 0, type: 'inf', value: v, need, hit }); if (hit) won++; }
+  c.ev.push({ kind: 'dice', msg: m('ev.envoyRoll', { who: P(p), minor: P(minor), n: dice }), roll: dr });
+  const f = ((s.favour ??= {})[minor] ??= {});
+  f[p] = (f[p] ?? 0) + won;
+  if (f[p] < favourNeeded(minor)) { log(c, 'envoy', { who: P(p), minor: P(minor), cost: $(price), n: won, favour: f[p], of: favourNeeded(minor) }); return; }
+  // the minor power joins: its land and armies are the faction's now
+  const spaces = Object.keys(s.owner).filter(t => s.owner[t] === minor);
+  for (const t of spaces) { s.owner[t] = p; s.turnStartOwner[t] = p; }
+  for (const u of s.units) if (u.owner === minor) u.owner = p;
+  delete s.favour[minor];
+  log(c, 'minorJoins', { who: P(p), minor: P(minor), n: spaces.length }, 'alliance');
+}
+
+/** a faction that attacks a minor power is refused by it for good */
+function offend(c: Ctx, p: Power, b: Battle) {
+  const s = c.s;
+  const minors = new Set([s.owner[b.at], ...s.units.filter(u => u.at === b.at).map(u => u.owner)].filter(o => o && SCN.diplomacy?.minors[o]) as Power[]);
+  for (const o of minors) {
+    if (!isTerritory(b.at) && !s.units.some(u => u.at === b.at && u.owner === o)) continue;
+    if (favourOf(s, o, p) === REFUSED) continue;
+    ((s.favour ??= {})[o] ??= {})[p] = REFUSED;
+    log(c, 'minorOffended', { who: P(p), minor: P(o) });
   }
 }
 
@@ -501,6 +543,7 @@ function createBattles(c: Ctx, p: Power) {
       for (const bb of s.units.filter(u => u.at === z && u.owner === p && u.type === 'bb' && !u.bbSupport)) { bb.bbSupport = b.at; bb.phaseMoved = 'combat'; }
   }
   s.battles = [...sea, ...sbr, ...land];
+  for (const b of s.battles) offend(c, p, b);
   for (const b of s.battles) log(c, b.kind === 'sbr' ? 'raid' : 'battle', { where: name(b.at) }, 'battle', { battle: b.id, space: b.at });
 }
 
@@ -945,7 +988,7 @@ function endTurn(c: Ctx, p: Power) {
 export function beginTurn(c: { s: GameState; ev: GameEvent[] }) {
   const s = c.s, p = currentPower(s);
   s.turnStartOwner = { ...s.owner };
-  s.capturedThisTurn = []; s.rocketUsed = false; s.researchDone = false; s.purchases = {}; s.placedAt = {}; s.battles = [];
+  s.capturedThisTurn = []; s.rocketUsed = false; s.researchDone = false; s.envoyDone = false; s.purchases = {}; s.placedAt = {}; s.battles = [];
   for (const u of s.units) { u.moved = 0; u.phaseMoved = undefined; u.cargoDone = undefined; u.done = undefined; u.from = undefined; u.amphibious = undefined; u.sbr = undefined; }
   s.phase = 'research';
   // the owner mends its walls (the minor powers at the start of each round)

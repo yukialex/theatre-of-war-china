@@ -18,6 +18,7 @@ import { fname, money, pname, techName, uname, uname1 } from './ui/names';
 import './locales';
 import { wallStrength, wallsLeft, isCutOff } from './engine/siege';
 import { traitOf } from './engine/generals';
+import { REFUSED, envoyNeed, envoyPhase, envoyTargets, favourNeeded, favourOf } from './engine/diplomacy';
 
 // ---------- language ----------
 const LANG_KEY = 'tow-lang';
@@ -54,6 +55,7 @@ const ui = {
   bui: { chosen: new Set<number>(), rolls: [], animate: false } as BattleUi,
   sideRolls: [] as DiceRoll[],
   researchDice: 1,
+  envoyDice: 1,
   targets: new Map<string, Command>(),
 };
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -377,6 +379,19 @@ function aiMove() {
   render();
 }
 
+/** envoys to the minor powers next to the faction's land, at the start of its turn */
+function envoyHtml(p: Power): string {
+  const d = SCN.diplomacy;
+  if (!d || isAi(p) || G.owner[CAPITAL[p]] !== p) return '';
+  const targets = envoyTargets(G, p);
+  if (!targets.length) return '';
+  let h = `<div class="alliance"><h3>${esc(t('ui.envoy.title'))}</h3><p class="mut">${esc(t('ui.envoy.help', { cost: money(d.dieCost) }))}</p>`;
+  if (!envoyPhase(G)) return h + `<p class="mut">${esc(t(G.envoyDone ? 'ui.envoy.sent' : 'err.envoyWhen'))}</p></div>`;
+  h += `<div class="row"><span>${esc(t('ui.envoy.dice'))}</span>${stepper('edice', 'x', ui.envoyDice, t('ui.envoy.dice'))}</div>`;
+  for (const o of targets) h += `<div class="row"><span>${esc(t('ui.envoy.row', { minor: fname(o), favour: favourOf(G, o, p), of: favourNeeded(o), need: envoyNeed(o, p) }))}</span>
+    <button data-a="envoy" data-k="${o}" ${ui.envoyDice * d.dieCost > G.ipc[p] ? 'disabled' : ''}>${esc(t('ui.envoy.send', { cost: money(ui.envoyDice * d.dieCost) }))}</button></div>`;
+  return h + '</div>';
+}
 /** the button to break the faction's alliance, at the start of its turn */
 function allianceHtml(p: Power): string {
   const a = allianceOf(G, p);
@@ -414,6 +429,7 @@ function renderPanel(p: Power) {
       }).join('')}</div>`;
     }
     h += `<div class="btns"><button class="go" data-a="end">${esc(t('ui.buy.done'))}</button></div>`;
+    h += envoyHtml(p);
     h += allianceHtml(p);
   } else if (G.phase === 'combatMove' || G.phase === 'nonCombatMove') {
     const combat = G.phase === 'combatMove';
@@ -489,7 +505,11 @@ function renderInfo() {
     const trait = traitOf(u), args = { name: t('general.' + u.name), who: fname(u.owner), n: leadership(u) };
     return trait ? t('ui.info.generalTrait', { ...args, trait: t('trait.' + trait) }) : t('ui.info.general', args);
   });
-  $('info').innerHTML = `<h3>${esc(pname(id))}</h3>
+  // a minor power's favour with each faction
+  const minor = owner && SCN.diplomacy?.minors[owner] ? owner : null;
+  const favour = minor ? listText(TURN_ORDER.filter(q => G.favour?.[minor]?.[q] !== undefined).map(q => favourOf(G, minor, q) === REFUSED
+    ? t('ui.info.refused', { who: fname(q) }) : t('ui.info.favourOne', { who: fname(q), n: favourOf(G, minor, q), of: favourNeeded(minor) }))) : '';
+  $('info').innerHTML = `<h3>${esc(pname(id))}</h3>${favour ? `<p class="mut">${esc(t('ui.info.favour', { list: favour }))}</p>` : ''}
     <p class="mut">${esc(about)}</p>${land ? `<p class="mut">${esc(land)}</p>` : ''}${points ? `<p class="mut">${esc(points)}</p>` : ''}${walls ? `<p>${esc(walls)}</p>` : ''}
     ${gens.length ? `<p>${esc(listText(gens))}</p>` : ''}
     <div class="ulist">${[...by.entries()].map(([k, n]) => { const [o, ty, c] = k.split(':'); return `<div class="row">${pieceIcon(ty as UnitType, o as Power, 30, n)}<span class="grow">${esc(t(c ? 'ui.info.pieceAboard' : 'ui.info.piece', { who: fname(o), unit: uname1(ty), n }))}</span></div>`; }).join('') || `<p class="mut">${esc(t('ui.info.empty'))}</p>`}</div>
@@ -505,6 +525,8 @@ $('panel').addEventListener('click', e => {
   switch (a) {
     case 'rdice': ui.researchDice = Math.max(1, Math.min(Math.floor(G.ipc[p] / RESEARCH_DIE_COST) || 1, ui.researchDice + d)); render(); break;
     case 'research': exec({ t: 'research', dice: ui.researchDice }); break;
+    case 'edice': ui.envoyDice = Math.max(1, Math.min(Math.floor(G.ipc[p] / (SCN.diplomacy?.dieCost ?? 1)) || 1, ui.envoyDice + d)); render(); break;
+    case 'envoy': exec({ t: 'envoy', minor: k, dice: ui.envoyDice }); break;
     case 'buy': exec({ t: 'buy', type: k as Buyable, count: d }); break;
     case 'cnt': {
       const t = k as UnitType, max = G.units.filter(u => u.at === ui.sel && u.owner === p && u.type === t && !u.onTransport && movable(u)).length;

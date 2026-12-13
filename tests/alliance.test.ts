@@ -117,10 +117,11 @@ describe('victory after the break', () => {
 
 describe('the computer player', () => {
   it('keeps faith, even when Wei has fallen behind', () => {
-    expect(aiPlan(wuTurn(ALLIANCE_TERM - 1))[0]).toEqual({ t: 'endPhase' });
+    const breaks = (st: GameState) => aiPlan(st).some(c => c.t === 'breakAlliance');
+    expect(breaks(wuTurn(ALLIANCE_TERM - 1))).toBe(false);
     const s = wuTurn(ALLIANCE_TERM + 3);
     for (const t in s.owner) if (s.owner[t] === 'wei') s.owner[t] = null;
-    expect(aiPlan(s)[0]).toEqual({ t: 'endPhase' });
+    expect(breaks(s)).toBe(false);
   });
   it('treats a former ally as an enemy', () => {
     let s = wuTurn();

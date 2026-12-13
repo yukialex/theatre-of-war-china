@@ -3,8 +3,9 @@
 import type { Buyable, Command, GameState, Power, Tech, Unit, UnitType } from '../engine/types';
 import { apply, currentPower, enemiesAt, friendlyTerritory, isNeutral, pickLosses, placementCapacity, attackersOf, defendersOf } from '../engine/game';
 import { CAPITAL, LOSS_ORDER, SCN, SIDE, UNITS, attackValue, cost, defenseValue, isAir, isLand, isSea, moveValue, hasTag, useSides } from '../engine/rules';
-import { wallsLeft } from '../engine/siege';
+import { wallsLeft, wallStrength } from '../engine/siege';
 import { commandOf, commanders, isGeneral, traitOf } from '../engine/generals';
+import { envoyNeed, envoyPhase, envoyTargets, favourNeeded, favourOf } from '../engine/diplomacy';
 import { TERRITORY, ZONE, allNeighbors, canalNeighbors, coastOf, isTerritory, isZone, landNeighbors, seaNeighbors } from '../engine/board';
 
 const enemySide = (a: Power, b: Power) => SIDE[a] !== SIDE[b];
@@ -24,7 +25,7 @@ export function aiPlan(s: GameState): Command[] {
   const ctx = new Ctx(s);
   switch (s.phase) {
     // the computer keeps faith with its allies: a shared victory is its victory too
-    case 'research': return [{ t: 'endPhase' }];
+    case 'research': { const e = envoyPlan(s); return e ? [e, { t: 'endPhase' }] : [{ t: 'endPhase' }]; }
     case 'purchase': return ctx.finish(ctx.purchase());
     case 'combatMove': return ctx.finish(ctx.combatMove());
     case 'combat': return [ctx.combatStep()];
@@ -32,6 +33,44 @@ export function aiPlan(s: GameState): Command[] {
     case 'place': return ctx.finish(ctx.placement());
     default: return [];
   }
+}
+
+/**
+ * An envoy, if one is worth it: the minor power whose land and troops are worth most for the gold its
+ * remaining favour is expected to cost. Spends a share of the treasury that grows with the bargain.
+ */
+export function envoyPlan(s: GameState): Command | null {
+  const d = SCN.diplomacy;
+  if (!d || !envoyPhase(s)) return null;
+  const p = currentPower(s);
+  const best = bestSuitor(s, p);
+  if (!best) return null;
+  const dice = Math.max(s.ipc[p] >= 2 * d.dieCost ? 1 : 0, Math.min(best.dice, Math.floor(s.ipc[p] * Math.min(0.6, best.score * 0.6) / d.dieCost)));
+  return dice >= 1 ? { t: 'envoy', minor: best.minor, dice } : null;
+}
+/** the minor power most worth courting, if any is worth it */
+function bestSuitor(s: GameState, p: Power): { minor: Power; dice: number; score: number } | null {
+  const d = SCN.diplomacy;
+  if (!d) return null;
+  let best: { minor: Power; dice: number; score: number } | null = null;
+  for (const o of envoyTargets(s, p)) {
+    const need = envoyNeed(o, p);
+    if (need <= 0) continue;
+    const dice = (favourNeeded(o) - favourOf(s, o, p)) / (need / 6);
+    // income, walled cities (which may decide the war) and a share of the troops
+    const value = Object.keys(s.owner).filter(t => s.owner[t] === o).reduce((a, t) => a + TERRITORY[t].ipc + (wallStrength(t) ? 5 : 0), 0)
+      + s.units.filter(u => u.owner === o).reduce((a, u) => a + UNITS[u.type].cost, 0) / 4;
+    const score = value / (dice * d.dieCost);
+    if (!best || score > best.score) best = { minor: o, dice: Math.ceil(dice), score };
+  }
+  return best && best.score >= 0.25 ? best : null;
+}
+/** minor powers the faction is winning over, or means to: it does not attack them */
+export function courted(s: GameState, p: Power): Set<Power> {
+  const out = new Set(Object.keys(s.favour ?? {}).filter(o => favourOf(s, o, p) > 0));
+  const b = bestSuitor(s, p);
+  if (b) out.add(b.minor);
+  return out;
 }
 
 // ---------- battle estimates ----------
@@ -317,9 +356,10 @@ class Ctx {
 
     type Target = { at: string; value: number; land: boolean };
     const targets: Target[] = [];
+    const wooed = courted(s, p);
     for (const t in TERRITORY) {
       const o = s.owner[t];
-      if (!o || !enemySide(o, p)) continue;
+      if (!o || !enemySide(o, p) || wooed.has(o)) continue; // not a minor power it is courting
       const v = TERRITORY[t].ipc + (t === CAPITAL[o] ? 30 : 0) + (s.ic[t] ? 4 : 0);
       targets.push({ at: t, value: v + 1, land: true });
     }

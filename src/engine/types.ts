@@ -62,6 +62,10 @@ export interface GameState {
   version: 1;
   /** the scenario (era) this game is played in */
   scenario: string;
+  /** favour won with each minor power by each faction's envoys; REFUSED once a faction has attacked it */
+  favour?: Record<Power, Record<Power, number>>;
+  /** the faction to move has sent its envoy this turn */
+  envoyDone?: boolean;
   /** sides changed during the game, such as a faction that broke its alliance; missing means as set up */
   sides?: Record<Power, Side>;
   /** wall damage by walled city (eras with siege rules); missing means intact */
@@ -107,6 +111,7 @@ export type Command =
   | { t: 'subWithdraw'; to: string | null }
   | { t: 'place'; type: Buyable; at: string }
   | { t: 'breakAlliance' }
+  | { t: 'envoy'; minor: Power; dice: number }
   | { t: 'endPhase' };
 
 export interface GameEvent {

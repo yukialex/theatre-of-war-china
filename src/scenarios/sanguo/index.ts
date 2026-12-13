@@ -81,6 +81,21 @@ export const sanguo: Scenario = {
     minor('shixie', '#b87a33', '#f1d4aa', '#63400f', { jiaozhi: 'i2', nanhai: 'i1', cangwu: 'i1', yulin: 'i1', hepu: 'i1', jiuzhen: 'i1' }),
   ],
   alliances: [{ side: 'sunliu', members: ['wu', 'shu'], term: ALLIANCE_TERM }],
+  // envoys: 5 gold a die, a point of favour on 2 or less, unless a minor power leans one way (0: will not
+  // receive that faction's envoys at all).
+  // 劉璋 invited 劉備 into 益州, and feared 曹操 and the 孫 clan alike; 士燮 submitted to 孫權 in 210;
+  // 公孫康 sent 曹操 the heads of the Yuan brothers; 張魯 surrendered to 曹操 in 215; 馬超 had no friends, and
+  // the far south and west paid little heed to powers far away.
+  diplomacy: {
+    dieCost: 5, need: 2,
+    minors: {
+      liuzhang: { favour: 4, need: { shu: 3, wei: 0, wu: 0 } },
+      zhanglu: { favour: 5, need: { wei: 3 } },
+      xiliang: { favour: 4, need: { wei: 0, wu: 0 } },
+      gongsun: { favour: 2, need: { wei: 3 } },
+      shixie: { favour: 2, need: { wu: 3, wei: 0 } },
+    },
+  },
   // traits: 騎 cavalry, 水 naval, 攻 siege, 守 defender, 謀 strategist
   generals: {
     caocao: { faction: 'wei', leadership: 3, trait: 'strategist' }, caoren: { faction: 'wei', leadership: 2, trait: 'defender' },

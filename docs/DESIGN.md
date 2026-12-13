@@ -147,6 +147,7 @@ The Han 州: 司隸, 豫, 兗, 徐, 青, 冀, 幽, 并, 涼, 雍, 益, 荊, 揚,
 - **Sieges (done):** each walled city has 2 points of wall. While any wall stands, defenders get the city bonus (+1), and the walls take the attacker's hits first, one point per hit. Siege engines (衝車: cost 4, attack 1, defence 1, move 1, a whole troop boat each) knock down a point each at the start of every round of an assault, two with the 霹靂車 stratagem (which also gives them +1 attack). Damage stays between turns; the owner mends one point at the start of each of its turns (minor powers at the start of each round). A walled city whose land neighbours are all enemy-held is cut off: it mends nothing and pays no income. The engine part lives in `src/engine/siege.ts` and is switched on by `Scenario.siege`.
 - **Fire attack (火攻):** a once-a-battle option for some generals, stronger in wind and against massed ships.
 - **Alliances (孫劉, done):** 吳 and 蜀 start as one side, sworn until round 8. At the start of its turn, before buying or moving, either may break the alliance and become a side of its own; before round 8 that costs half its treasury. Its armies standing in the former ally's 郡 then attack there in this turn's battles (taking any that are unguarded); the former ally's armies in its 郡 withdraw to a neighbouring 郡 of their own, or are interned. Troops aboard a former ally's boats are interned. An alliance cannot be made again. After the break 吳 and 蜀 each win alone: by taking 許, or at the turn limit by holding 5 walled cities and more than the other; 魏 wins otherwise. The computer never breaks an alliance (a shared victory is its own), but treats a former ally as an enemy.
+- **Envoys to minor powers (done):** at the start of its turn, before moving, a faction may send one envoy to a minor power whose land borders its own. Each die costs 5 and wins a point of favour on 2 or less, unless the minor power leans one way. At the mark the minor power joins the faction with all its land and troops (generals included). Attacking a minor power ends talks with it for good. Marks and leanings: 劉璋 4 (蜀 on 3 or less; will not receive 魏 or 吳), 張魯 5 (魏 on 3 or less), 西涼 4 (will not receive 魏 or 吳), 公孫康 2 (魏 on 3 or less), 士燮 2 (吳 on 3 or less; will not receive 魏). The computer courts the minor power that is the best bargain for its gold, counting walled cities, and does not attack one it is courting.
 - **Grain (糧草, optional):** an army far from friendly spaces loses strength.
 
 ### Victory
@@ -167,7 +168,8 @@ The Han 州: 司隸, 豫, 兗, 徐, 青, 冀, 幽, 并, 涼, 雍, 益, 荊, 揚,
    - **Done in step 3b:** sieges (walls, siege engines, cut-off cities); minor powers' pieces drawn on the map.
    - **Done in step 3c:** general traits (see "Generals" above): 騎戰, 水戰, 攻城, 善守 and 謀略, given to 15 of the 19 generals; shown in the info panel and on the battle board, and counted in the computer's odds. In 8 computer-only games 魏 won 5 and the alliance 3 (4–4 on the same games without traits).
    - **Done in step 3d:** the 孫劉 alliance can be broken (see "Rules specific to 三國"). Balance unchanged, since the computer keeps faith: 魏 5, alliance 3 in 8 games.
-   - **Still to do in step 3:** winning minor powers over by diplomacy; a computer player that weighs terrain, rivers and generals; more balance runs; then remove the world-war era.
+   - **Done in step 3e:** envoys to minor powers (see "Rules specific to 三國"). In 8 computer-only games 劉璋 joined 蜀 in every game (rounds 4–10) and 西涼 joined 蜀 in five; the alliance won 5 and 魏 3. Tried and dropped: 張魯 at 4 (魏 won him in round 2–8 and every game, 8–0 for 魏), and a walled-city target of 4 (6–2 for 魏).
+   - **Still to do in step 3:** a computer player that weighs terrain, rivers and generals; more balance runs; then remove the world-war era.
 4. **戰國七雄.** Seven factions, 合縱連橫 alliances, 變法 reforms, chariots.
 5. **明末清初.** Firearms, cannon, 八旗, a roaming rebel faction, historical events.
 6. **國共內戰.** Railways, supply, guerrillas, aircraft and tanks.
@@ -190,4 +192,4 @@ Built by `tools/build-map-sanguo.mjs`; all of its data is in that file's tables.
 
 - 三國 map details to check: the seat points, which 郡 each faction holds in 209, the 郡 production values and 州 bonuses (all provisional until balance runs in step 3).
 - Which 三國 generals to include, and their values.
-- Whether minor powers are played by the computer or are neutral spaces only.
+- Whether minor powers should ever move on their own (now they only defend, and can be won over by envoys).

@@ -1,6 +1,7 @@
 // Balance report: starting armies, then many computer-only games.
 // Run with: npm run balance   (GAMES=20 ROUNDS=12 to change the sample, SCENARIO=<era id> to choose the era)
 import { test } from 'vitest';
+import { tm } from '../src/i18n/i18n';
 import { createGame, nationalProduction } from '../src/engine/setup';
 import { aiStep } from '../src/ai/ai';
 import { CAPITAL, SCN, TURN_ORDER, UNITS, SIDE } from '../src/engine/rules';
@@ -27,6 +28,11 @@ test('balance report', () => {
   const capFall: Record<string, number[]> = Object.fromEntries(Object.values(CAPITAL).map(c => [c, []]));
   const axisShare: number[][] = [];
   const perPower: Record<Power, number[][]> = Object.fromEntries(TURN_ORDER.map(p => [p, []]));
+  // minor powers won over by envoys: who, by whom, in which round
+  const joins = (s: GameState) => {
+    const j = s.log.filter(l => l.msg.k === 'log.minorJoins').map(l => `round ${l.round}: ${tm(l.msg, 'en')}`);
+    return j.length ? '; joined: ' + j.join(' ') : '';
+  };
   for (let g = 1; g <= games; g++) {
     let s = createGame(1000 + g, {}, era); let q: Command[] = [];
     const start = { ...s.owner };
@@ -49,7 +55,7 @@ test('balance report', () => {
     wins[w] = (wins[w] ?? 0) + 1;
     for (const c in fell) capFall[c].push(fell[c]);
     axisShare.push(share);
-    console.log(`GAME ${g}: ${s.winner ? s.winner.side + ' in round ' + s.round : 'no winner'}; ${side} share of production by round: ${share.join(' ')}; capitals lost: ${Object.entries(fell).map(([c, r]) => c + '@' + r).join(' ') || '-'}`);
+    console.log(`GAME ${g}: ${s.winner ? s.winner.side + ' in round ' + s.round : 'no winner'}; ${side} share of production by round: ${share.join(' ')}; capitals lost: ${Object.entries(fell).map(([c, r]) => c + '@' + r).join(' ') || '-'}${joins(s)}`);
   }
   const avg = (k: number) => Math.round(axisShare.filter(a => a[k] !== undefined).reduce((a, x) => a + x[k], 0) / Math.max(1, axisShare.filter(a => a[k] !== undefined).length));
   console.log('SUMMARY wins', JSON.stringify(wins));
