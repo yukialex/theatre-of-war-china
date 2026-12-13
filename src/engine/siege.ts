@@ -4,7 +4,8 @@
 // unless the city is cut off (every land neighbour held by an enemy): then it is not repaired and
 // pays no income.
 import type { GameState, Unit } from './types';
-import { SCN, SIDE } from './rules';
+import { SCN, SIDE, hasTag } from './rules';
+import { traitOf } from './generals';
 import { hasPoint, landNeighbors } from './board';
 
 /** full wall strength of a space: 0 where there are no walls, or the era has no siege rules */
@@ -19,9 +20,13 @@ export function damageWalls(s: GameState, t: string, n: number): number {
   return d;
 }
 
-/** points of wall a siege engine knocks down at the start of each round of an assault */
+/**
+ * points of wall a unit knocks down at the start of each round of an assault: a siege engine 1
+ * (2 with the era's engine stratagem), a general who is a siege expert 1, anything else 0
+ */
 export const engineDamage = (s: Pick<GameState, 'tech'>, u: Unit) =>
-  1 + (SCN.siege?.engineTech && (s.tech[u.owner] ?? []).includes(SCN.siege.engineTech) ? 1 : 0);
+  hasTag(u.type, 'siege') ? 1 + (SCN.siege?.engineTech && (s.tech[u.owner] ?? []).includes(SCN.siege.engineTech) ? 1 : 0)
+  : traitOf(u) === 'siege' ? 1 : 0;
 
 /** a walled city all of whose land neighbours are held by enemies of its owner */
 export function isCutOff(s: Pick<GameState, 'owner'>, t: string): boolean {

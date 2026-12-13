@@ -2,6 +2,7 @@
 // a casualty line for units that are hit but still fire back, and a dice tray.
 import type { Battle, DiceRoll, GameState, Power, Unit } from '../engine/types';
 import { attackersOf, defendersOf, describeDecision, hitNumbers, pickLosses } from '../engine/game';
+import { command } from '../engine/generals';
 import { SIDE } from '../engine/rules';
 import { pieceIcon } from './pieces';
 import { rollHtml } from './dice';
@@ -28,7 +29,10 @@ function sideRow(s: GameState, b: Battle, who: 'attacker' | 'defender', units: U
     return `<button class="${cls}" data-u="${u.id}" title="${esc(tip)}" ${picking?.has(u.id) ? '' : 'tabindex="-1"'}>${pieceIcon(u.type, u.owner, 38)}${h.led ? '<span class="ledmark">+1</span>' : ''}</button>`;
   };
   const head = who === 'attacker' ? `${esc(t('battle.attacker'))}<br>${esc(fname(b.attacker))}` : `${esc(t('battle.defender'))}<br>${esc(defenderName(s, b))}`;
-  return `<div class="bside"><div class="hd">${head}</div>${COLS.map(n =>
+  const cmd = b.kind === 'sbr' ? null : command(s, b, who);
+  const traits = cmd ? [...cmd.traits].map(x => t('trait.' + x)) : [];
+  const commander = cmd?.best ? `<span class="cmd" title="${esc(t('battle.commandTip', { n: cmd.lead, count: 2 * cmd.lead, traits: listText(traits) || t('battle.noTraits') }))}">${esc(t('battle.command', { name: t('general.' + cmd.best.name), n: cmd.lead }))}${traits.length ? '<br>' + traits.map(esc).join('<br>') : ''}</span>` : '';
+  return `<div class="bside"><div class="hd">${head}${commander}</div>${COLS.map(n =>
     `<div class="col" data-n="${n === 0 ? '–' : n}">${live.filter(u => val(u) === n).map(cell).join('')}</div>`).join('')}</div>`;
 }
 

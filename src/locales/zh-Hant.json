@@ -365,5 +365,14 @@
   "ui.info.walls": "城牆 {n}/{max}",
   "ui.info.cutOff": "孤城：不修城牆，也沒有收入",
   "battle.needTip": "命中值 {need}（原為 {base}）",
-  "battle.ledTip": "受將領統率：+1"
+  "battle.ledTip": "受將領統率：+1",
+  "ui.info.generalTrait": "{who}{name}（統率 {n}・{trait}）",
+  "trait.cavalry": "騎戰",
+  "trait.naval": "水戰",
+  "trait.siege": "攻城",
+  "trait.defender": "善守",
+  "trait.strategist": "謀略",
+  "battle.command": "{name}・統率 {n}",
+  "battle.commandTip": "統率 {n}：{count} 個部隊命中值 +1。此戰特長：{traits}",
+  "battle.noTraits": "無"
 }

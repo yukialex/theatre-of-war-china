@@ -17,6 +17,7 @@ import { LANGS, LANG_NAME, type Lang, getLang, listText, pickLang, setLang, t, t
 import { fname, money, pname, techName, uname, uname1 } from './ui/names';
 import './locales';
 import { wallStrength, wallsLeft, isCutOff } from './engine/siege';
+import { traitOf } from './engine/generals';
 
 // ---------- language ----------
 const LANG_KEY = 'tow-lang';
@@ -473,7 +474,10 @@ function renderInfo() {
   const points = ter?.points?.length ? listText(ter.points.map(pt => t('ui.point.' + pt.kind, { name: pname(pt.id) }))) : '';
   const wmax = isTerritory(id) ? wallStrength(id) : 0;
   const walls = wmax ? t('ui.info.walls', { n: wallsLeft(G, id), max: wmax }) + (isCutOff(G, id) ? ' · ' + t('ui.info.cutOff') : '') : '';
-  const gens = G.units.filter(u => u.at === id && u.name).map(u => t('ui.info.general', { name: t('general.' + u.name), who: fname(u.owner), n: leadership(u) }));
+  const gens = G.units.filter(u => u.at === id && u.name).map(u => {
+    const trait = traitOf(u), args = { name: t('general.' + u.name), who: fname(u.owner), n: leadership(u) };
+    return trait ? t('ui.info.generalTrait', { ...args, trait: t('trait.' + trait) }) : t('ui.info.general', args);
+  });
   $('info').innerHTML = `<h3>${esc(pname(id))}</h3>
     <p class="mut">${esc(about)}</p>${land ? `<p class="mut">${esc(land)}</p>` : ''}${points ? `<p class="mut">${esc(points)}</p>` : ''}${walls ? `<p>${esc(walls)}</p>` : ''}
     ${gens.length ? `<p>${esc(listText(gens))}</p>` : ''}

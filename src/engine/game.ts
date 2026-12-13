@@ -8,6 +8,7 @@ import { TERRITORY, isZone, isTerritory, borderBetween, hasPoint, landNeighbors,
 import { nationalProduction } from './setup';
 import { m, type Msg, type Param } from '../i18n/i18n';
 import { wallStrength, wallsLeft, damageWalls, engineDamage, repairWalls } from './siege';
+import { command, hasTrait } from './generals';
 
 // ---------- small helpers ----------
 export const currentPower = (s: GameState): Power => TURN_ORDER[s.turn];
@@ -495,11 +496,14 @@ function rollFor(c: Ctx, b: Battle, who: 'attacker' | 'defender', units: Unit[],
 
 /**
  * The number each unit needs to hit in this battle right now: its attack or defence value, with the
- * terrain, walls and river or pass bonus for defenders, the cavalry terrain penalty for attackers,
- * and +1 for the units a general leads. Used for the dice and shown on the battle board.
+ * terrain, walls and river or pass bonus for defenders, the cavalry terrain penalty for attackers
+ * (unless a cavalry commander leads them), and +1 for the units a general leads (generals.ts).
+ * Used for the dice and shown on the battle board.
  */
 export function hitNumbers(s: GameState, b: Pick<Battle, 'at' | 'attacker' | 'round' | 'kind'>, who: 'attacker' | 'defender', units: Unit[]): Map<number, { base: number; need: number; led: boolean }> {
-  const led = ledUnits(s, units, who);
+  const cmd = command(s, b, who);
+  const led = ledUnits(s, units, who, cmd.lead, cmd.traits.has('cavalry'));
+  const cavalryPenalty = cmd.traits.has('cavalry') ? 0 : terrainSpec(b.at).cavalry ?? 0;
   const out = new Map<number, { base: number; need: number; led: boolean }>();
   const bonus = b.kind === 'land' && who === 'defender' ? defenseBonus(s, b) : 0;
   for (const u of units) {
@@ -507,7 +511,7 @@ export function hitNumbers(s: GameState, b: Pick<Battle, 'at' | 'attacker' | 'ro
     const base = who === 'attacker' ? attackValue(u.type, tech) : defenseValue(u.type, tech);
     let need = base;
     if (base > 0 && b.kind === 'land') need = who === 'defender' ? withBonus(base, isLand(u.type) ? bonus : 0)
-      : withBonus(base, hasTag(u.type, 'cavalry') ? terrainSpec(b.at).cavalry ?? 0 : 0);
+      : withBonus(base, hasTag(u.type, 'cavalry') ? cavalryPenalty : 0);
     const isLed = base > 0 && led.has(u.id);
     out.set(u.id, { base, need: isLed ? withBonus(need, 1) : need, led: isLed });
   }
@@ -516,26 +520,28 @@ export function hitNumbers(s: GameState, b: Pick<Battle, 'at' | 'attacker' | 'ro
 
 /**
  * The units a general leads in this roll: the side's best general lifts the hit numbers of
- * twice his leadership in units by one, weakest first (generals themselves excluded).
+ * twice the leadership in units by one, weakest first (generals themselves excluded);
+ * with a cavalry commander, cavalry first. `lead` defaults to the best leadership among the units.
  */
-export function ledUnits(s: GameState, units: Unit[], who: 'attacker' | 'defender'): Set<number> {
-  const best = Math.max(0, ...units.map(leadership));
-  if (!best) return new Set();
+export function ledUnits(s: GameState, units: Unit[], who: 'attacker' | 'defender', lead = Math.max(0, ...units.map(leadership)), cavalryFirst = false): Set<number> {
+  if (!lead) return new Set();
   const value = (u: Unit) => who === 'attacker' ? attackValue(u.type, s.tech[u.owner] ?? []) : defenseValue(u.type, s.tech[u.owner] ?? []);
-  const led = units.filter(u => !hasTag(u.type, 'general') && value(u) > 0).sort((a, b) => value(a) - value(b)).slice(0, 2 * best);
+  const cav = (u: Unit) => cavalryFirst && hasTag(u.type, 'cavalry') ? 0 : 1;
+  const led = units.filter(u => !hasTag(u.type, 'general') && value(u) > 0).sort((a, b) => cav(a) - cav(b) || value(a) - value(b)).slice(0, 2 * lead);
   return new Set(led.map(u => u.id));
 }
 
 /**
  * Bonus to defending land units' hit numbers in a land battle: the space's terrain and walled city,
- * and in the first round a river or pass that every attacking land unit came across.
+ * and in the first round a river or pass that every attacking land unit came across (unless a
+ * strategist leads the attack).
  */
 export function defenseBonus(s: GameState, b: Pick<Battle, 'at' | 'attacker' | 'round'>): number {
   const city = wallStrength(b.at) ? wallsLeft(s, b.at) > 0 : hasPoint(b.at, 'city');
   let bonus = terrainSpec(b.at).defense + (city ? CITY_DEFENSE : 0);
   if (b.round <= 1) {
     const att = s.units.filter(u => u.at === b.at && u.owner === b.attacker && isLand(u.type) && !u.onTransport);
-    if (att.length) bonus += Math.min(...att.map(u => {
+    if (att.length && !hasTrait(att, 'strategist')) bonus += Math.min(...att.map(u => {
       const x = u.amphibious || !u.from ? undefined : borderBetween(u.from, b.at);
       return !x ? 0 : x.kind === 'pass' ? BORDER_DEFENSE.pass : x.ford ? 0 : BORDER_DEFENSE.river;
     }));
@@ -605,8 +611,8 @@ function stepOnce(c: Ctx, b: Battle) {
       if (b.kind === 'land' && (!D().length || !A().length)) { finishLand(c, b); return; }
       const walled = b.kind === 'land' && wallsLeft(s, b.at) > 0;
       if (walled) {
-        // siege engines batter the walls before the assault
-        const engines = A().filter(u => hasTag(u.type, 'siege'));
+        // siege engines (and siege experts) batter the walls before the assault
+        const engines = A().filter(u => engineDamage(s, u) > 0);
         const fell = damageWalls(s, b.at, engines.reduce((x, u) => x + engineDamage(s, u), 0));
         if (fell) log(c, 'siegeEngines', { where: name(b.at), n: fell, left: wallsLeft(s, b.at) });
       }

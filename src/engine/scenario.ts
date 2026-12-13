@@ -19,8 +19,13 @@ export interface UnitSpec {
 
 /** a weapon's effect: changes to one unit type's values */
 export interface TechEffect { unit: UnitType; attack?: number; defense?: number; move?: number }
-/** a named general: leadership is how many of his army's units, times two, fight one better */
-export interface GeneralSpec { faction: Power; leadership: number }
+/**
+ * what a general is known for (see src/engine/generals.ts): 'cavalry' commander, 'naval' commander,
+ * 'siege' expert, 'defender', 'strategist'
+ */
+export type Trait = 'cavalry' | 'naval' | 'siege' | 'defender' | 'strategist';
+/** a named general: leadership is how many of the army's units, times two, fight one better; at most one trait */
+export interface GeneralSpec { faction: Power; leadership: number; trait?: Trait }
 
 /** what a kind of terrain does: extra movement to enter it, bonus to defenders' dice, change to attacking cavalry */
 export interface TerrainSpec { cost: number; defense: number; cavalry?: number }

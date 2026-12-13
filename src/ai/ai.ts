@@ -2,8 +2,9 @@
 // is checked by the engine like a human's, so the computer cannot break the rules.
 import type { Buyable, Command, GameState, Power, Tech, Unit, UnitType } from '../engine/types';
 import { apply, currentPower, enemiesAt, friendlyTerritory, isNeutral, pickLosses, placementCapacity, attackersOf, defendersOf } from '../engine/game';
-import { CAPITAL, LOSS_ORDER, SCN, SIDE, UNITS, attackValue, cost, defenseValue, isAir, isLand, isSea, moveValue, hasTag, leadership } from '../engine/rules';
+import { CAPITAL, LOSS_ORDER, SCN, SIDE, UNITS, attackValue, cost, defenseValue, isAir, isLand, isSea, moveValue, hasTag } from '../engine/rules';
 import { wallsLeft } from '../engine/siege';
+import { commandOf, commanders, isGeneral, traitOf } from '../engine/generals';
 import { TERRITORY, ZONE, allNeighbors, canalNeighbors, coastOf, isTerritory, isZone, landNeighbors, seaNeighbors } from '../engine/board';
 
 const enemySide = (a: Power, b: Power) => SIDE[a] !== SIDE[b];
@@ -53,15 +54,28 @@ function led(vals: number[], types: UnitType[], n: number): number[] {
   for (const i of order) out[i] = Math.max(out[i], Math.min(out[i] + 1, 5));
   return out;
 }
-/** how many units the best general among these lifts */
-const leadOf = (us: Unit[]) => 2 * Math.max(0, ...us.map(leadership));
+/**
+ * How many units each side's best general lifts by one (twice the leadership left after traits), and the
+ * points of wall the attacker's siege experts knock down each round. On land the generals are those among
+ * the pieces; at sea, the naval commanders aboard or on the shore now.
+ */
+function leads(s: GameState, at: string, attacker: Power, att: Unit[], def: Unit[], land: boolean): { a: number; d: number; bash: number } {
+  if (!land) {
+    const b = { at, attacker, kind: 'sea' as const };
+    const ca = commanders(s, b, 'attacker'), cd = commanders(s, b, 'defender');
+    return { a: 2 * commandOf(ca, cd, 'attacker', false).lead, d: 2 * commandOf(cd, ca, 'defender', false).lead, bash: 0 };
+  }
+  const ga = att.filter(isGeneral), gd = def.filter(isGeneral);
+  return { a: 2 * commandOf(ga, gd, 'attacker', true).lead, d: 2 * commandOf(gd, ga, 'defender', true).lead, bash: ga.filter(g => traitOf(g) === 'siege').length };
+}
 
 /**
  * chance that the attack wins (and, on land, that a land unit survives to take the territory);
  * `walls` is the points of wall left at a walled city: they soak up hits and lift defenders by one;
- * `leadA` and `leadD` are how many units each side's best general lifts by one (twice his leadership)
+ * `leadA` and `leadD` are how many units each side's best general lifts by one (twice the leadership);
+ * `bashA` is points of wall knocked down each round besides the siege engines' (siege experts)
  */
-export function odds(att: UnitType[], def: UnitType[], ta: Tech[], td: Tech[], land: boolean, trials = 160, walls = 0, leadA = 0, leadD = 0): { win: number; left: number; lost: number } {
+export function odds(att: UnitType[], def: UnitType[], ta: Tech[], td: Tech[], land: boolean, trials = 160, walls = 0, leadA = 0, leadD = 0, bashA = 0): { win: number; left: number; lost: number } {
   const aa = land && def.includes('aa');
   def = def.filter(t => t !== 'aa');
   if (!def.length) return { win: att.some(t => !land || isLand(t)) ? 1 : 0, left: att.length, lost: 0 };
@@ -74,7 +88,7 @@ export function odds(att: UnitType[], def: UnitType[], ta: Tech[], td: Tech[], l
     if (aa) a = a.filter(t => !isAir(t) || rnd() * 6 >= 1);
     for (let r = 0; r < 12 && a.length && d.length; r++) {
       let ah = 0, dh = 0;
-      if (w > 0) w -= bash * a.filter(t => hasTag(t, 'siege')).length;
+      if (w > 0) w -= bash * a.filter(t => hasTag(t, 'siege')).length + bashA;
       for (const v of led(a.map(t => attackValue(t, ta)), a, leadA)) if (rnd() * 6 < v) ah++;
       if (w > 0) { const held = Math.min(ah, w); ah -= held; w -= held; }
       const up = w > 0 ? 1 : 0;
@@ -110,7 +124,8 @@ function decide(s: GameState): Command {
   if (d.kind === 'subWithdraw') return { t: 'subWithdraw', to: null };
   const b = s.battles.find(x => x.id === d.battle)!;
   const att = attackersOf(s, b), def = defendersOf(s, b);
-  const o = odds(att.map(u => u.type), def.map(u => u.type), s.tech[b.attacker], techOf(s, def), b.kind === 'land', 160, b.kind === 'land' ? wallsLeft(s, b.at) : 0, leadOf(att), leadOf(def));
+  const l = leads(s, b.at, b.attacker, att, def, b.kind === 'land');
+  const o = odds(att.map(u => u.type), def.map(u => u.type), s.tech[b.attacker], techOf(s, def), b.kind === 'land', 160, b.kind === 'land' ? wallsLeft(s, b.at) : 0, l.a, l.d, l.bash);
   return { t: 'retreat', to: o.win < 0.3 && d.options.length ? d.options[0] : null };
 }
 const techOf = (s: GameState, us: Unit[]) => (us[0] ? s.tech[us[0].owner] : []);
@@ -183,7 +198,7 @@ class Ctx {
     const mine = w.units.filter(u => u.at === t && !enemySide(u.owner, this.p) && !without.has(u.id) && !u.onTransport);
     const foe = w.units.find(u => enemySide(u.owner, this.p))?.owner;
     // own walls and generals count for the defence
-    return odds(th, mine.map(u => u.type), foe ? w.tech[foe] : [], w.tech[this.p], true, 80, wallsLeft(w, t), 0, leadOf(mine)).win;
+    return odds(th, mine.map(u => u.type), foe ? w.tech[foe] : [], w.tech[this.p], true, 80, wallsLeft(w, t), 0, 2 * commandOf(mine.filter(isGeneral), [], 'defender', true).lead).win;
   }
   /** the capital's defenders that must stay home: the fewest, strongest first, that keep the risk low */
   /** defenders that stay home: at the capital, and (with a looser limit) at every other own factory */
@@ -321,7 +336,8 @@ class Ctx {
       const defTypes: UnitType[] = [...defenders.map(u => u.type), ...(hasAA ? ['aa' as UnitType] : [])];
       const prize = (tg.land ? TERRITORY[tg.at].ipc * 3 + tg.value : 0) + defenders.reduce((a, u) => a + UNITS[u.type].cost, 0);
       const defTech = defenders[0] ? s.tech[defenders[0].owner] ?? [] : [];
-      const walls = tg.land ? wallsLeft(s, tg.at) : 0, leadD = leadOf(defenders);
+      const walls = tg.land ? wallsLeft(s, tg.at) : 0;
+      const lead = () => leads(s, tg.at, p, chosen.flatMap(o => o.units), defenders, tg.land);
       type Option = { units: Unit[]; cmds: Command[]; strength: number };
       const opts: Option[] = [];
       if (tg.land) {
@@ -377,10 +393,11 @@ class Ctx {
       } else {
         const ordered = [...opts].sort((a, b) => b.strength - a.strength);
         const types = () => chosen.flatMap(o => o.units.filter(u => u.type !== 'tr').map(u => u.type));
+        const chance = (trials: number) => { const l = lead(); return odds(types(), defTypes, tech, defTech, tg.land, trials, walls, l.a, l.d, l.bash); };
         let o = { win: 0, left: 0, lost: 0 };
         for (const op of ordered) {
           chosen.push(op);
-          o = odds(types(), defTypes, tech, defTech, tg.land, 120, walls, leadOf(chosen.flatMap(o => o.units)), leadD);
+          o = chance(120);
           if (o.win >= 0.9) break;
         }
         const need = tg.value >= 20 ? 0.55 : 0.75;
@@ -388,9 +405,9 @@ class Ctx {
         // drop pieces that are not needed
         for (let i = chosen.length - 1; i >= 0 && chosen.length > 1; i--) {
           const keep = chosen.splice(i, 1)[0];
-          if (odds(types(), defTypes, tech, defTech, tg.land, 120, walls, leadOf(chosen.flatMap(o => o.units)), leadD).win < Math.max(need, 0.85)) chosen.splice(i, 0, keep);
+          if (chance(120).win < Math.max(need, 0.85)) chosen.splice(i, 0, keep);
         }
-        o = odds(types(), defTypes, tech, defTech, tg.land, 200, walls, leadOf(chosen.flatMap(o => o.units)), leadD);
+        o = chance(200);
         // worth it only if what is won outweighs the pieces expected to be lost
         if (o.win * prize < o.lost * 0.8) continue;
       }

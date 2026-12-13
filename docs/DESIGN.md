@@ -107,7 +107,13 @@ Each unit has: cost, attack, defence, movement, and abilities (first strike, cav
 
 Shared by all eras.
 
-- A general is a named historical figure, placed with an army. Each has a leadership value (bonus dice or rerolls for the army) and sometimes one trait: cavalry commander, naval commander, siege expert, defender, strategist.
+- A general is a named historical figure, placed with an army. Each has a leadership value: the side's best general makes twice that many of its units hit one better.
+- A general may have one trait, which works for every general of the side in the battle (`src/engine/generals.ts`):
+  - **Cavalry commander (騎戰):** the side's attacking cavalry ignore the terrain penalty, and are led first.
+  - **Naval commander (水戰):** leads ships. At sea only naval commanders lead, from aboard a ship in the zone or from a land space on its shore.
+  - **Siege expert (攻城):** knocks down a point of wall at the start of every round of an assault, like a siege engine.
+  - **Defender (善守):** leads as if one leadership higher when defending on land.
+  - **Strategist (謀略):** the enemy's best general leads as if one leadership lower in a land battle; when attacking, defenders get no first-round river or pass bonus.
 - A general can be killed or captured when their army loses; captured generals may defect.
 - Each era has its own list, and some appear or die on historical dates (optional rule).
 - Portraits, if any, are this project's own art.
@@ -159,7 +165,8 @@ The Han 州: 司隸, 豫, 兗, 徐, 青, 冀, 幽, 并, 涼, 雍, 益, 荊, 揚,
 3. **三國.** Map, factions, units, generals, sieges, river war, alliances, victory; computer player; balance. Then the inherited world-war scenario is removed. **First release.**
    - **3a, done:** 三國 is playable and the default era. 魏 (turns first) against the 孫劉 alliance (吳, then 蜀); five minor powers that defend but never move; 19 generals with leadership 1–3; infantry, crossbowmen, cavalry, troop boats, assault junks and tower ships; six stratagems; seats of government (郡府) where troops are raised; victory by capitals or, with the 15-round limit, by walled cities (the alliance needs 5). In 8 computer-only games the alliance won 5 and 魏 3.
    - **Done in step 3b:** sieges (walls, siege engines, cut-off cities); minor powers' pieces drawn on the map.
-   - **Still to do in step 3:** general traits (cavalry, naval, siege, strategist); alliances that can break (孫劉 over 荊州); winning minor powers over by diplomacy; a computer player that weighs terrain, rivers and generals; more balance runs; then remove the world-war era.
+   - **Done in step 3c:** general traits (see "Generals" above): 騎戰, 水戰, 攻城, 善守 and 謀略, given to 15 of the 19 generals; shown in the info panel and on the battle board, and counted in the computer's odds. In 8 computer-only games 魏 won 5 and the alliance 3 (4–4 on the same games without traits).
+   - **Still to do in step 3:** alliances that can break (孫劉 over 荊州); winning minor powers over by diplomacy; a computer player that weighs terrain, rivers and generals; more balance runs; then remove the world-war era.
 4. **戰國七雄.** Seven factions, 合縱連橫 alliances, 變法 reforms, chariots.
 5. **明末清初.** Firearms, cannon, 八旗, a roaming rebel faction, historical events.
 6. **國共內戰.** Railways, supply, guerrillas, aircraft and tanks.

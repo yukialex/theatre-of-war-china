@@ -395,5 +395,14 @@
   "ui.info.walls": "Walls {n}/{max}",
   "ui.info.cutOff": "Cut off: mends no walls and pays no income",
   "battle.needTip": "hits on {need} (normally {base})",
-  "battle.ledTip": "led by a general: +1"
+  "battle.ledTip": "led by a general: +1",
+  "ui.info.generalTrait": "{name} of {who} (leadership {n}, {trait})",
+  "trait.cavalry": "cavalry commander",
+  "trait.naval": "naval commander",
+  "trait.siege": "siege expert",
+  "trait.defender": "defender",
+  "trait.strategist": "strategist",
+  "battle.command": "{name} ({n})",
+  "battle.commandTip": "Leadership {n}: {count} units hit one better. Traits here: {traits}",
+  "battle.noTraits": "none"
 }
