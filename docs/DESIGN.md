@@ -169,7 +169,9 @@ The Han 州: 司隸, 豫, 兗, 徐, 青, 冀, 幽, 并, 涼, 雍, 益, 荊, 揚,
    - **Done in step 3c:** general traits (see "Generals" above): 騎戰, 水戰, 攻城, 善守 and 謀略, given to 15 of the 19 generals; shown in the info panel and on the battle board, and counted in the computer's odds. In 8 computer-only games 魏 won 5 and the alliance 3 (4–4 on the same games without traits).
    - **Done in step 3d:** the 孫劉 alliance can be broken (see "Rules specific to 三國"). Balance unchanged, since the computer keeps faith: 魏 5, alliance 3 in 8 games.
    - **Done in step 3e:** envoys to minor powers (see "Rules specific to 三國"). In 8 computer-only games 劉璋 joined 蜀 in every game (rounds 4–10) and 西涼 joined 蜀 in five; the alliance won 5 and 魏 3. Tried and dropped: 張魯 at 4 (魏 won him in round 2–8 and every game, 8–0 for 魏), and a walled-city target of 4 (6–2 for 魏).
-   - **Still to do in step 3:** a computer player that weighs terrain, rivers and generals; more balance runs; then remove the world-war era.
+   - **Done in step 3f:** the computer player reads the ground. Its paths follow the movement rules (terrain costs, river crossings end a move), so the engine no longer refuses its moves (621 refusals for terrain or rivers in 4 games before, none after); its battle odds count the defenders' terrain, walled-city and first-round river or pass bonuses and the cavalry penalty; and its generals go where they help most (the strongest army at the front; cavalry commanders with cavalry, defenders to threatened walled cities, naval commanders to the shore of the fleet, siege experts next to enemy walled cities), never alone into an empty space.
+   - **Balance broken by 3f:** with armies that reach the front, 魏's income (about three times 吳's) decides the war: 魏 won 8 of 8, taking 建業 across the 長江 at 牛渚 by rounds 4–7. The old balance rested on the computer's clumsiness. Needs a scenario or rule change (see "Open questions").
+   - **Still to do in step 3:** rebalance 三國 for the stronger computer; more balance runs; then remove the world-war era.
 4. **戰國七雄.** Seven factions, 合縱連橫 alliances, 變法 reforms, chariots.
 5. **明末清初.** Firearms, cannon, 八旗, a roaming rebel faction, historical events.
 6. **國共內戰.** Railways, supply, guerrillas, aircraft and tanks.
@@ -189,6 +191,8 @@ Built by `tools/build-map-sanguo.mjs`; all of its data is in that file's tables.
 - The rivers are today's courses from Natural Earth. The 淮水 then reached the sea on its own; the board does not show that.
 
 ## Open questions
+
+- How to keep 魏 from simply marching across the lower 長江 (see step 3f). Candidates: enemy warships on a river stretch block the land crossings beside it (river war, as historically 吳's fleet did); or 吳 and 蜀 start stronger; or 魏 starts poorer.
 
 - 三國 map details to check: the seat points, which 郡 each faction holds in 209, the 郡 production values and 州 bonuses (all provisional until balance runs in step 3).
 - Which 三國 generals to include, and their values.

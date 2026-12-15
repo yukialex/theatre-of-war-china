@@ -3,7 +3,7 @@
 import { test } from 'vitest';
 import { tm } from '../src/i18n/i18n';
 import { createGame, nationalProduction } from '../src/engine/setup';
-import { aiStep } from '../src/ai/ai';
+import { aiStep, AI_STATS } from '../src/ai/ai';
 import { CAPITAL, SCN, TURN_ORDER, UNITS, SIDE } from '../src/engine/rules';
 import { DEFAULT_SCENARIO } from '../src/scenarios';
 import { landNeighbors } from '../src/engine/board';
@@ -59,6 +59,7 @@ test('balance report', () => {
   }
   const avg = (k: number) => Math.round(axisShare.filter(a => a[k] !== undefined).reduce((a, x) => a + x[k], 0) / Math.max(1, axisShare.filter(a => a[k] !== undefined).length));
   console.log('SUMMARY wins', JSON.stringify(wins));
+  console.log('SUMMARY computer commands tried', AI_STATS.tried, 'refused by reason', JSON.stringify(AI_STATS.refused));
   console.log(`SUMMARY ${side} share of production after rounds 1,3,6,9,12:`, [0, 2, 5, 8, 11].map(avg).join('% '), '%');
   for (const p of TURN_ORDER) console.log(`SUMMARY ${p} average production at rounds 2,4,6,8,10,12: ` + [2, 4, 6, 8, 10, 12].map(r => { const a = perPower[p][r] ?? []; return a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length) : '-'; }).join(' '));
   console.log('SUMMARY first capital loss (rounds):', JSON.stringify(capFall));

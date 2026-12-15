@@ -2,13 +2,16 @@
 // is checked by the engine like a human's, so the computer cannot break the rules.
 import type { Buyable, Command, GameState, Power, Tech, Unit, UnitType } from '../engine/types';
 import { apply, currentPower, enemiesAt, friendlyTerritory, isNeutral, pickLosses, placementCapacity, attackersOf, defendersOf } from '../engine/game';
-import { CAPITAL, LOSS_ORDER, SCN, SIDE, UNITS, attackValue, cost, defenseValue, isAir, isLand, isSea, moveValue, hasTag, useSides } from '../engine/rules';
+import { CAPITAL, LOSS_ORDER, SCN, SIDE, UNITS, attackValue, cost, defenseValue, isAir, isLand, isSea, moveValue, hasTag, useSides, stepCost, riverStops, terrainSpec, withBonus, BORDER_DEFENSE, CITY_DEFENSE, leadership } from '../engine/rules';
 import { wallsLeft, wallStrength } from '../engine/siege';
-import { commandOf, commanders, isGeneral, traitOf } from '../engine/generals';
+import { commandOf, commanders, hasTrait, isGeneral, traitOf } from '../engine/generals';
 import { envoyNeed, envoyPhase, envoyTargets, favourNeeded, favourOf } from '../engine/diplomacy';
-import { TERRITORY, ZONE, allNeighbors, canalNeighbors, coastOf, isTerritory, isZone, landNeighbors, seaNeighbors } from '../engine/board';
+import { TERRITORY, ZONE, allNeighbors, borderBetween, canalNeighbors, coastOf, hasPoint, isTerritory, isZone, landNeighbors, seaNeighbors } from '../engine/board';
 
 const enemySide = (a: Power, b: Power) => SIDE[a] !== SIDE[b];
+
+/** commands the computer tried and the engine refused, by reason: a measure of how well it reads the rules */
+export const AI_STATS: { tried: number; refused: Record<string, number> } = { tried: 0, refused: {} };
 
 /** who must act next: the power facing a decision, otherwise the power whose turn it is */
 export function actor(s: GameState): Power { return s.decision ? s.decision.by : currentPower(s); }
@@ -95,6 +98,28 @@ function led(vals: number[], types: UnitType[], n: number): number[] {
   for (const i of order) out[i] = Math.max(out[i], Math.min(out[i] + 1, 5));
   return out;
 }
+/** the ground of a land battle, as the odds see it */
+export interface Field { defense: number; border: number; cavalry: number }
+const OPEN: Field = { defense: 0, border: 0, cavalry: 0 };
+/**
+ * The ground at `at` for an attack by these units: the terrain's bonus (and a walled city's, in eras
+ * without siege rules: with them the walls count separately), the first-round bonus if every land
+ * attacker crosses a river or pass (`from` gives where each comes from, null for a landing), and
+ * the cavalry penalty unless a cavalry commander leads.
+ */
+export function fieldOf(at: string, att: Unit[], from: (u: Unit) => string | null): Field {
+  if (!isTerritory(at)) return OPEN;
+  const t = terrainSpec(at);
+  const landers = att.filter(u => isLand(u.type));
+  let border = 0;
+  if (landers.length && !hasTrait(landers, 'strategist')) border = Math.min(...landers.map(u => {
+    const f = from(u), x = f ? borderBetween(f, at) : undefined;
+    return !x ? 0 : x.kind === 'pass' ? BORDER_DEFENSE.pass : x.ford ? 0 : BORDER_DEFENSE.river;
+  }));
+  const city = !wallStrength(at) && hasPoint(at, 'city') ? CITY_DEFENSE : 0;
+  return { defense: t.defense + city, border, cavalry: hasTrait(att, 'cavalry') ? 0 : t.cavalry ?? 0 };
+}
+
 /**
  * How many units each side's best general lifts by one (twice the leadership left after traits), and the
  * points of wall the attacker's siege experts knock down each round. On land the generals are those among
@@ -114,9 +139,11 @@ function leads(s: GameState, at: string, attacker: Power, att: Unit[], def: Unit
  * chance that the attack wins (and, on land, that a land unit survives to take the territory);
  * `walls` is the points of wall left at a walled city: they soak up hits and lift defenders by one;
  * `leadA` and `leadD` are how many units each side's best general lifts by one (twice the leadership);
- * `bashA` is points of wall knocked down each round besides the siege engines' (siege experts)
+ * `bashA` is points of wall knocked down each round besides the siege engines' (siege experts);
+ * `field` is the ground: the defenders' terrain bonus, their first-round river or pass bonus, and the
+ * change to attacking cavalry
  */
-export function odds(att: UnitType[], def: UnitType[], ta: Tech[], td: Tech[], land: boolean, trials = 160, walls = 0, leadA = 0, leadD = 0, bashA = 0): { win: number; left: number; lost: number } {
+export function odds(att: UnitType[], def: UnitType[], ta: Tech[], td: Tech[], land: boolean, trials = 160, walls = 0, leadA = 0, leadD = 0, bashA = 0, field: Field = OPEN): { win: number; left: number; lost: number } {
   const aa = land && def.includes('aa');
   def = def.filter(t => t !== 'aa');
   if (!def.length) return { win: att.some(t => !land || isLand(t)) ? 1 : 0, left: att.length, lost: 0 };
@@ -130,10 +157,10 @@ export function odds(att: UnitType[], def: UnitType[], ta: Tech[], td: Tech[], l
     for (let r = 0; r < 12 && a.length && d.length; r++) {
       let ah = 0, dh = 0;
       if (w > 0) w -= bash * a.filter(t => hasTag(t, 'siege')).length + bashA;
-      for (const v of led(a.map(t => attackValue(t, ta)), a, leadA)) if (rnd() * 6 < v) ah++;
+      for (const v of led(a.map(t => withBonus(attackValue(t, ta), land && hasTag(t, 'cavalry') ? field.cavalry : 0)), a, leadA)) if (rnd() * 6 < v) ah++;
       if (w > 0) { const held = Math.min(ah, w); ah -= held; w -= held; }
-      const up = w > 0 ? 1 : 0;
-      for (const v of led(d.map(t => defenseValue(t, td) > 0 ? Math.min(5, defenseValue(t, td) + up) : 0), d, leadD)) if (rnd() * 6 < v) dh++;
+      const up = (w > 0 ? 1 : 0) + (land ? field.defense + (r === 0 ? field.border : 0) : 0);
+      for (const v of led(d.map(t => withBonus(defenseValue(t, td), isLand(t) ? up : 0)), d, leadD)) if (rnd() * 6 < v) dh++;
       d = d.slice(ah);
       a = removeHits(a, dh, land);
     }
@@ -166,7 +193,8 @@ function decide(s: GameState): Command {
   const b = s.battles.find(x => x.id === d.battle)!;
   const att = attackersOf(s, b), def = defendersOf(s, b);
   const l = leads(s, b.at, b.attacker, att, def, b.kind === 'land');
-  const o = odds(att.map(u => u.type), def.map(u => u.type), s.tech[b.attacker], techOf(s, def), b.kind === 'land', 160, b.kind === 'land' ? wallsLeft(s, b.at) : 0, l.a, l.d, l.bash);
+  const f = b.kind === 'land' ? { ...fieldOf(b.at, att, () => null), border: 0 } : OPEN;
+  const o = odds(att.map(u => u.type), def.map(u => u.type), s.tech[b.attacker], techOf(s, def), b.kind === 'land', 160, b.kind === 'land' ? wallsLeft(s, b.at) : 0, l.a, l.d, l.bash, f);
   return { t: 'retreat', to: o.win < 0.3 && d.options.length ? d.options[0] : null };
 }
 const techOf = (s: GameState, us: Unit[]) => (us[0] ? s.tech[us[0].owner] : []);
@@ -179,7 +207,8 @@ class Ctx {
   /** try a command on the working copy; keep it if the engine accepts it */
   try(cmd: Command): boolean {
     const r = apply(this.w, cmd);
-    if (!r.ok) return false;
+    AI_STATS.tried++;
+    if (!r.ok) { const k = r.error?.k ?? '?'; AI_STATS.refused[k] = (AI_STATS.refused[k] ?? 0) + 1; return false; }
     this.w = r.state; this.out.push(cmd); return true;
   }
   finish(_: void): Command[] { this.out.push({ t: 'endPhase' }); return this.out; }
@@ -239,7 +268,7 @@ class Ctx {
     const mine = w.units.filter(u => u.at === t && !enemySide(u.owner, this.p) && !without.has(u.id) && !u.onTransport);
     const foe = w.units.find(u => enemySide(u.owner, this.p))?.owner;
     // own walls and generals count for the defence
-    return odds(th, mine.map(u => u.type), foe ? w.tech[foe] : [], w.tech[this.p], true, 80, wallsLeft(w, t), 0, 2 * commandOf(mine.filter(isGeneral), [], 'defender', true).lead).win;
+    return odds(th, mine.map(u => u.type), foe ? w.tech[foe] : [], w.tech[this.p], true, 80, wallsLeft(w, t), 0, 2 * commandOf(mine.filter(isGeneral), [], 'defender', true).lead, 0, fieldOf(t, [], () => null)).win;
   }
   /** the capital's defenders that must stay home: the fewest, strongest first, that keep the risk low */
   /** defenders that stay home: at the capital, and (with a looser limit) at every other own factory */
@@ -264,7 +293,7 @@ class Ctx {
     let lo = 0, hi = here.length;
     while (lo < hi) {
       const mid = (lo + hi) >> 1;
-      const r = odds(th, [...others, ...here.slice(0, mid).map(u => u.type)], foe ? w.tech[foe] : [], w.tech[this.p], true, 100).win;
+      const r = odds(th, [...others, ...here.slice(0, mid).map(u => u.type)], foe ? w.tech[foe] : [], w.tech[this.p], true, 100, wallsLeft(w, cap), 0, 0, 0, fieldOf(cap, [], () => null)).win;
       if (r <= limit) hi = mid; else lo = mid + 1;
     }
     // never leave the capital with fewer than two defenders while enemy transports are in reach
@@ -380,16 +409,15 @@ class Ctx {
       const defTech = defenders[0] ? s.tech[defenders[0].owner] ?? [] : [];
       const walls = tg.land ? wallsLeft(s, tg.at) : 0;
       const lead = () => leads(s, tg.at, p, chosen.flatMap(o => o.units), defenders, tg.land);
-      type Option = { units: Unit[]; cmds: Command[]; strength: number };
+      // where each unit attacks from (null: a landing), for river and pass bonuses
+      type Option = { units: Unit[]; cmds: Command[]; strength: number; from?: string | null };
       const opts: Option[] = [];
       if (tg.land) {
         for (const u of this.mine()) {
           if (used.has(u.id) || !isLand(u.type) || u.type === 'aa' || u.moved || u.cargoDone || u.onTransport || !isTerritory(u.at) || !canLeave(u)) continue;
-          if (landNeighbors(u.at).has(tg.at)) opts.push({ units: [u], cmds: [{ t: 'move', units: [u.id], path: [tg.at] }], strength: attackValue(u.type, tech) });
-          else if (u.type === 'arm') {
-            const mid = [...landNeighbors(u.at)].find(m => landNeighbors(m).has(tg.at) && friendlyTerritory(s, m, p) && !enemiesAt(s, m, p).length);
-            if (mid) opts.push({ units: [u], cmds: [{ t: 'move', units: [u.id], path: [mid, tg.at] }], strength: 3 });
-          }
+          // one step, or two through own land, within the unit's movement over this terrain
+          const path = landReach(u.at, moveValue(u.type, tech) - u.moved, true, x => x === tg.at || (friendlyTerritory(s, x, p) && !enemiesAt(s, x, p).length)).get(tg.at);
+          if (path && path.length <= 2) opts.push({ units: [u], cmds: [{ t: 'move', units: [u.id], path }], strength: attackValue(u.type, tech), from: path.length > 1 ? path[0] : u.at });
         }
         // amphibious: a transport loads on one coast and lands its troops here
         if (coastOf(tg.at).size) for (const tr of this.mine().filter(u => u.type === 'tr' && !used.has(u.id) && !u.done && u.moved === 0)) {
@@ -408,7 +436,7 @@ class Ctx {
           if (load.length) cmds.push({ t: 'load', units: load.map(u => u.id), transport: tr.id });
           if (route.length) cmds.push({ t: 'move', units: [tr.id], path: route });
           cmds.push({ t: 'unload', units: cargo.map(u => u.id), to: tg.at });
-          opts.push({ units: [tr, ...load], cmds, strength: cargo.reduce((a, u) => a + attackValue(u.type, tech), 0) });
+          opts.push({ units: [tr, ...load, ...aboard], cmds, strength: cargo.reduce((a, u) => a + attackValue(u.type, tech), 0), from: null });
         }
       } else {
         for (const u of this.mine()) {
@@ -429,13 +457,19 @@ class Ctx {
       // weakest pieces first for an empty territory, otherwise the strongest blend
       const chosen: Option[] = [];
       if (!defenders.length) {
-        const cheapest = opts.filter(o => o.units.some(u => isLand(u.type)) || o.cmds.some(c => c.t === 'unload'))
-          .sort((a, b) => a.units.reduce((x, u) => x + UNITS[u.type].cost, 0) - b.units.reduce((x, u) => x + UNITS[u.type].cost, 0))[0];
+        // a general never goes alone: he is worth far more than his cost of nothing
+        const worth = (o: Option) => o.units.reduce((x, u) => x + (isGeneral(u) ? 50 : UNITS[u.type].cost), 0);
+        const cheapest = opts.filter(o => (o.units.some(u => isLand(u.type)) || o.cmds.some(c => c.t === 'unload')) && !o.units.every(isGeneral))
+          .sort((a, b) => worth(a) - worth(b))[0];
         if (cheapest) chosen.push(cheapest);
       } else {
         const ordered = [...opts].sort((a, b) => b.strength - a.strength);
         const types = () => chosen.flatMap(o => o.units.filter(u => u.type !== 'tr').map(u => u.type));
-        const chance = (trials: number) => { const l = lead(); return odds(types(), defTypes, tech, defTech, tg.land, trials, walls, l.a, l.d, l.bash); };
+        const field = () => {
+          const origin = new Map(chosen.flatMap(o => o.units.map(u => [u.id, o.from ?? null] as const)));
+          return tg.land ? fieldOf(tg.at, chosen.flatMap(o => o.units), u => origin.get(u.id) ?? null) : OPEN;
+        };
+        const chance = (trials: number) => { const l = lead(); return odds(types(), defTypes, tech, defTech, tg.land, trials, walls, l.a, l.d, l.bash, field()); };
         let o = { win: 0, left: 0, lost: 0 };
         for (const op of ordered) {
           chosen.push(op);
@@ -507,9 +541,9 @@ class Ctx {
     const cap = CAPITAL[p];
     if (this.w.owner[cap] === p) {
       let k = 0;
-      for (const u of this.mine().filter(u => isLand(u.type) && u.at !== cap && !u.phaseMoved && !u.cargoDone && !u.onTransport && isTerritory(u.at) && landNeighbors(u.at).has(cap))) {
+      for (const u of this.mine().filter(u => isLand(u.type) && !isGeneral(u) && u.at !== cap && !u.phaseMoved && !u.cargoDone && !u.onTransport && isTerritory(u.at) && landNeighbors(u.at).has(cap))) {
         if (k++ % 3 === 0 && this.danger(cap) <= 0.1) break;
-        const path = pathTo(u.at, cap, moveValue(u.type, tech), x => isTerritory(x) && friendlyTerritory(this.w, x, p) && !enemiesAt(this.w, x, p).length, true);
+        const path = landReach(u.at, moveValue(u.type, tech) - u.moved, u.moved === 0, x => friendlyTerritory(this.w, x, p) && !enemiesAt(this.w, x, p).length).get(cap);
         if (path) this.try({ t: 'move', units: [u.id], path });
       }
     }
@@ -517,27 +551,63 @@ class Ctx {
     const fd = this.frontDist();
     const guard = this.capitalGuard(0.1);
 
-    for (const u of this.mine().filter(u => isLand(u.type) && !u.phaseMoved && !u.cargoDone && !u.onTransport && isTerritory(u.at))) {
+    for (const u of this.mine().filter(u => isLand(u.type) && !isGeneral(u) && !u.phaseMoved && !u.cargoDone && !u.onTransport && isTerritory(u.at))) {
       const here = fd[u.at];
       if (here === undefined || here <= 1) continue;
       if (guard.has(u.id)) continue;
       if (u.type === 'aa' && this.w.ic[u.at]) continue;
-      const left = moveValue(u.type, tech) - u.moved;
-      const d = spaceDist(u.at, left, x => isTerritory(x) && friendlyTerritory(this.w, x, p) && !enemiesAt(this.w, x, p).length, true);
-      const best = Object.keys(d).filter(x => fd[x] !== undefined && fd[x] < here).sort((a, b) => fd[a] - fd[b] || this.defense(b) - this.defense(a))[0];
-      if (!best) continue;
-      const path = pathTo(u.at, best, left, x => isTerritory(x) && friendlyTerritory(this.w, x, p) && !enemiesAt(this.w, x, p).length, true);
-      if (path) this.try({ t: 'move', units: [u.id], path });
+      const reach = landReach(u.at, moveValue(u.type, tech) - u.moved, u.moved === 0, x => friendlyTerritory(this.w, x, p) && !enemiesAt(this.w, x, p).length);
+      const best = [...reach.keys()].filter(x => fd[x] !== undefined && fd[x] < here).sort((a, b) => fd[a] - fd[b] || this.defense(b) - this.defense(a))[0];
+      if (best) this.try({ t: 'move', units: [u.id], path: reach.get(best)! });
     }
-    // 4. transports ferry stranded troops toward the front
+    // 4. generals join the armies where they help most
+    this.placeGenerals();
+    // 5. transports ferry stranded troops toward the front
     for (const tr of this.mine().filter(u => u.type === 'tr' && !u.phaseMoved && !u.done)) this.ferry(tr.id);
-    // 5. warships stay with the transports
+    // 6. warships stay with the transports
     for (const sh of this.mine().filter(u => isSea(u.type) && u.type !== 'tr' && !u.phaseMoved)) {
       const trs = this.mine().filter(u => u.type === 'tr').map(u => u.at);
       if (!trs.length || trs.includes(sh.at)) continue;
       const route = seaRoute(this.w, p, sh.at, new Set(trs), moveValue(sh.type, tech));
       if (route && route.length) this.try({ t: 'move', units: [sh.id], path: route });
     }
+  }
+
+  /**
+   * Each general not yet moved goes, within its reach, to the space where it is worth most: with the
+   * strongest army, more so at the front, and not where another general already leads. Traits add:
+   * a cavalry commander seeks cavalry, a defender a threatened walled city, a naval commander a shore
+   * beside the fleet, a siege expert the edge of an enemy walled city.
+   */
+  placeGenerals() {
+    const p = this.p, tech = this.w.tech[p];
+    const fd = this.frontDist();
+    const gens = this.mine().filter(u => isGeneral(u) && !u.phaseMoved && !u.cargoDone && !u.onTransport && isTerritory(u.at))
+      .sort((a, b) => leadership(b) - leadership(a));
+    for (const g of gens) {
+      const reach = landReach(g.at, moveValue(g.type, tech) - g.moved, g.moved === 0, x => friendlyTerritory(this.w, x, p) && !enemiesAt(this.w, x, p).length);
+      const score = (x: string) => this.generalValue(g, x, fd);
+      const best = [...reach.keys()].sort((a, b) => score(b) - score(a))[0];
+      if (best && score(best) > score(g.at) + 1) this.try({ t: 'move', units: [g.id], path: reach.get(best)! });
+    }
+  }
+  generalValue(g: Unit, x: string, fd: Record<string, number>): number {
+    const w = this.w, p = this.p;
+    const here = w.units.filter(u => u.at === x && u.owner === p && !u.onTransport);
+    const troops = here.filter(u => isLand(u.type) && !isGeneral(u));
+    const front = (fd[x] ?? 99) <= 1;
+    let v = troops.reduce((a, u) => a + attackValue(u.type, w.tech[p]) + defenseValue(u.type, w.tech[p]), 0) * (front ? 2 : 1);
+    v -= 8 * here.filter(u => isGeneral(u) && u.id !== g.id).length;
+    switch (traitOf(g)) {
+      case 'cavalry': v += 3 * troops.filter(u => hasTag(u.type, 'cavalry')).length; break;
+      case 'defender': if (wallStrength(x)) v += 20 * this.danger(x); break;
+      case 'naval': for (const z of coastOf(x)) {
+        v += 4 * w.units.filter(u => u.at === z && u.owner === p && isSea(u.type) && u.type !== 'tr').length;
+        v += 6 * w.units.filter(u => u.at === z && enemySide(u.owner, p) && isSea(u.type)).length;
+      } break;
+      case 'siege': if ([...landNeighbors(x)].some(n => wallStrength(n) && w.owner[n] && enemySide(w.owner[n] as Power, p))) v += 8; break;
+    }
+    return v;
   }
 
   ferry(trId: number) {
@@ -623,6 +693,35 @@ class Ctx {
 }
 
 // ---------- graph helpers ----------
+/**
+ * Land paths a unit can legally take this phase, by the engine's rules: each step costs 1 plus the
+ * terrain of the space entered, crossing a river away from a ford must be the last step, and a unit
+ * that has not moved may always take one step. Cheapest path to each reachable space, start excluded.
+ */
+export function landReach(from: string, left: number, unmoved: boolean, pass: (x: string) => boolean = () => true): Map<string, string[]> {
+  type Label = { cost: number; path: string[]; stopped: boolean };
+  // the cheapest way to each space, and the cheapest that may still go on (not ended by a river)
+  const any = new Map<string, Label>(), free = new Map<string, Label>();
+  const queue: Label[] = [{ cost: 0, path: [], stopped: false }];
+  const at = (l: Label) => l.path.length ? l.path[l.path.length - 1] : from;
+  while (queue.length) {
+    queue.sort((a, b) => a.cost - b.cost);
+    const l = queue.shift()!;
+    if (l.stopped) continue;
+    for (const n of landNeighbors(at(l))) {
+      if (n === from || l.path.includes(n) || !pass(n)) continue;
+      const path = [...l.path, n], cost = l.cost + stepCost(n);
+      if (cost > left && !(unmoved && path.length === 1)) continue;
+      const lab = { cost, path, stopped: riverStops(at(l), n) };
+      const a = any.get(n);
+      if (!a || cost < a.cost || (cost === a.cost && a.stopped && !lab.stopped)) any.set(n, lab);
+      const f = free.get(n);
+      if (!lab.stopped && (!f || cost < f.cost)) { free.set(n, lab); queue.push(lab); }
+    }
+  }
+  return new Map([...any].map(([k, v]) => [k, v.path]));
+}
+
 /** breadth-first distances over every kind of space (air movement) */
 function spaceDist(from: string, max: number, pass: (x: string) => boolean = () => true, landOnly = false): Record<string, number> {
   const d: Record<string, number> = { [from]: 0 };

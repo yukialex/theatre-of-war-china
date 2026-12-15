@@ -149,6 +149,8 @@ That gives, for free:
 - **Moving up:** armies march toward the nearest front, gathering in strong stacks; transports ferry troops that cannot walk there, or wait beside an enemy coast for the next attack; planes land where they are safe and closest to the front.
 - **Battles:** removes the cheapest pieces first while keeping one land unit to take the territory, and retreats when the odds fall below 30%.
 
+Since step 3f it also reads the ground: `landReach()` gives the land paths the engine accepts (terrain costs, river crossings), `fieldOf()` the defenders' terrain, city and river or pass bonuses and the cavalry penalty for its battle odds, and `placeGenerals()` moves each general to where it helps most. `AI_STATS` counts the commands the engine refused it, by reason; `npm run balance` prints them.
+
 Known limits: in long computer-only games both sides can build huge infantry stacks and stall, and amphibious invasions of a well-defended island capital are rare.
 9. Polish: phones, save/load, undo, rules help. **first version done**
    - Phones and tablets: the board sits above the side panel; on narrow screens the top bar shows only the current phase and the battle board shrinks to fit.
