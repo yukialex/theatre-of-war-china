@@ -58,7 +58,7 @@ Names follow each era: 郡/州 under 三國, 郡 under 戰國, 府/省 for 明�
 - Terrain (relief, rivers, coast) comes from public data, as the current map builder already does with Natural Earth.
 - Historical borders: CHGIS (China Historical GIS, Harvard and Fudan) was checked and is **not used**. Its V6 licence allows academic research only and forbids commercial use and redistribution ([CHGIS V6](https://chgis.fas.harvard.edu/data/chgis/v6/), [Dataverse](https://dataverse.harvard.edu/dataverse/chgis_v6)), and its prefecture boundaries are complete only for 1350–1911, so 三國 borders would have gaps anyway.
 - Instead each era's spaces are this game's own design: a table of spaces with a point near each seat, grown over a fine grid up to a set distance, unable to cross the 長江 (below 夷陵) or the main ridges (秦嶺, 大巴山). Borders follow those barriers and are otherwise approximate. Coastline, rivers and lakes are Natural Earth (public domain).
-- One builder per era writes `src/scenarios/<era>/map.json`: `tools/build-map.mjs` for the 1942 map, `tools/build-map-sanguo.mjs` for 三國 (see the README).
+- One builder per era writes `src/scenarios/<era>/map.json`: `tools/build-map-sanguo.mjs` for 三國 (see the README).
 
 ## Engine changes
 
@@ -173,7 +173,8 @@ The Han 州: 司隸, 豫, 兗, 徐, 青, 冀, 幽, 并, 涼, 雍, 益, 荊, 揚,
    - **Done in step 3f:** the computer player reads the ground. Its paths follow the movement rules (terrain costs, river crossings end a move), so the engine no longer refuses its moves (621 refusals for terrain or rivers in 4 games before, none after); its battle odds count the defenders' terrain, walled-city and first-round river or pass bonuses and the cavalry penalty; and its generals go where they help most (the strongest army at the front; cavalry commanders with cavalry, defenders to threatened walled cities, naval commanders to the shore of the fleet, siege experts next to enemy walled cities), never alone into an empty space.
    - **Balance broken by 3f:** with armies that reach the front, 魏's income (about three times 吳's) decides the war: 魏 won 8 of 8, taking 建業 across the 長江 at 牛渚 by rounds 4–7. The old balance rested on the computer's clumsiness. Needs a scenario or rule change (see "Open questions").
    - **Done in step 3g:** river blockades (see "Rules specific to 三國"). The computer plans no crossing over a river the enemy holds; it fights for a stretch before crossing behind its fleet, valuing the stretch by the prize across it; it keeps warships on the stretches that guard its own land, buys warships to hold them or to win them, and does not fear enemy armies across a river it holds. Balance restored: in 8 computer-only games (15 rounds) 魏 won 5 and the alliance 3; 建業 fell in one game (round 11), 長沙 in one (round 13). A first version let a yard launch ships under the enemy's fleet; 魏 then simply outbuilt 吳 on the river (8–0), so that was dropped.
-   - **Still to do in step 3:** more balance runs; more balance runs; then remove the world-war era.
+   - **Done in step 3h:** the world-war era is no longer offered. Its scenario moved to `tests/fixtures/world1942`, where it tests the engine rules no Chinese era uses yet (planes, submarines, AA guns, research, canals, factories), which 國共內戰 will want; its map builder was removed. Old world-war saves are refused as an unknown era.
+   - **Still to do in step 3:** more balance runs.
 4. **戰國七雄.** Seven factions, 合縱連橫 alliances, 變法 reforms, chariots.
 5. **明末清初.** Firearms, cannon, 八旗, a roaming rebel faction, historical events.
 6. **國共內戰.** Railways, supply, guerrillas, aircraft and tanks.

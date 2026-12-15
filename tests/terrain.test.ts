@@ -2,7 +2,7 @@
 // The world-war scenario has none of these features, so its rules are unchanged.
 import { describe, it, expect } from 'vitest';
 import { SCENARIOS } from '../src/scenarios';
-import { world1942 } from '../src/scenarios/world1942';
+import { world1942 } from './fixtures/world1942';
 import type { Scenario } from '../src/engine/scenario';
 import type { MapData, MapTerritory } from '../src/engine/board';
 import { createGame, nationalProduction } from '../src/engine/setup';

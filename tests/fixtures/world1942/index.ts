@@ -1,8 +1,8 @@
 // World War, spring 1942: the scenario inherited from Theatre of War 1942. It stays as the engine's working
 // example until the first Chinese era (三國) replaces it.
-import type { Scenario } from '../../engine/scenario';
-import type { MapData } from '../../engine/board';
-import { m } from '../../i18n/i18n';
+import type { Scenario } from '../../../src/engine/scenario';
+import type { MapData } from '../../../src/engine/board';
+import { m } from '../../../src/i18n/i18n';
 import map from './map.json';
 import en from './locales/en.json';
 import zhHant from './locales/zh-Hant.json';

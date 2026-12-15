@@ -4,7 +4,7 @@
 
 The game design is in [DESIGN.md](DESIGN.md).
 
-Theatre of War - China is built on the codebase of Theatre of War 1942. Step 1 of the plan is done: the engine runs **scenarios** (eras) and the screens speak **any language** in the locale files. The only scenario so far is the inherited 1942 world war (`world1942`), kept as the working example until 三國 replaces it.
+Theatre of War - China is built on the codebase of Theatre of War 1942. Step 1 of the plan is done: the engine runs **scenarios** (eras) and the screens speak **any language** in the locale files. The game offers one era, 三國 (`sanguo`). The inherited 1942 world war (`world1942`) was removed from the game in step 3; it lives on in `tests/fixtures/world1942` as a test fixture, registered by `tests/setup.ts` with `registerScenario()`, because it is the only scenario that uses the engine's planes, submarines, AA guns, research, canals and factories.
 
 ## Scenarios (eras)
 
@@ -19,14 +19,9 @@ src/scenarios/
     places.json        names of its 郡, 州, cities, passes, fords and waters in each language (built with the map)
     pieces.ts          piece silhouettes
     locales/           its other words in each language
-  world1942/
-    index.ts           the Scenario: factions (turn order, side, capital, colours, set-up), units, unit codes,
-                       loss order, weapons table, costs, optional rules, victory check, status line
-    map.json           the map (built by tools/build-map.mjs)
-    pieces.ts          piece silhouettes
-    locales/en.json    this era's words: factions, sides, units, weapons, money, places, rules guide,
-    locales/zh-Hant.json   new-game text (era.<id>.*) and optional rules
 ```
+
+The test fixture `tests/fixtures/world1942/` has the same shape: `index.ts` (factions, units, weapons table, costs, optional rules, victory check, status line), `map.json`, `pieces.ts` and `locales/`. Its map was built by a tool that has since been removed and is kept as it is.
 
 The `Scenario` interface is in `src/engine/scenario.ts`. `useScenario(id)` (in `src/engine/rules.ts`) makes an era active: the engine's `TURN_ORDER`, `UNITS`, `CAPITAL`, `MAP` and the rest are ES module live bindings, so every module sees the active era. A game records its era in `GameState.scenario`; `createGame(seed, options, scenario)` starts one, and `apply()` switches to the game's era if another is active.
 
@@ -73,7 +68,7 @@ A map can give more than spaces and links; all of it is optional, and a map with
 
 ## The inherited game
 
-The notes below describe the inherited game, which the `world1942` scenario still plays.
+The notes below describe the inherited game; its world-war rules are still in the engine and are tested with the `world1942` fixture.
 
 ## Goal
 
@@ -97,9 +92,8 @@ src/
   ui/            board, pieces, battle board, dice tray, names in the current language
   ai/            computer player
   net/           transport for online play (later; LocalTransport first)
-tools/build-map.mjs  builds the 1942 map from Natural Earth borders
 tools/build-map-sanguo.mjs  builds the 三國 map from its own tables and Natural Earth rivers
-tests/           one test per rule
+tests/           one test per rule; fixtures/world1942 is the world-war scenario the engine tests use
 docs/            this file
 ```
 

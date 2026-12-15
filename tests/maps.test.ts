@@ -2,7 +2,7 @@
 // every space can be reached, and every name has a translation.
 import { describe, it, expect } from 'vitest';
 import type { MapData } from '../src/engine/board';
-import world1942 from '../src/scenarios/world1942/map.json';
+import world1942 from './fixtures/world1942/map.json';
 import sanguo from '../src/scenarios/sanguo/map.json';
 import sanguoPlaces from '../src/scenarios/sanguo/places.json';
 

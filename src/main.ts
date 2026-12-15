@@ -751,8 +751,8 @@ function newGameDlg(era = newEra) {
   const o: Options = Object.fromEntries(sc.optionalRules.map(r => [r.id, r.default]));
   const opt = (id: string) => `<label class="opt"><input type="checkbox" data-o="${id}" ${o[id] ? 'checked' : ''}><span><b>${esc(t(`era.${era}.opt.${id}`))}</b><br><span class="mut">${esc(t(`era.${era}.opt.${id}.note`))}</span></span></label>`;
   openDlg(`<div class="row"><h2>${esc(t('app.title'))}</h2>${langButtons()}</div>
-    <h3 style="margin-top:12px">${esc(t('ui.new.era'))}</h3>
-    <div class="eras">${SCENARIO_LIST.map(x => `<button data-m="era" data-era="${x.id}" class="era ${x.id === era ? 'on' : ''}"><b>${esc(t('era.' + x.id + '.name'))}</b><span class="mut">${esc(t('era.' + x.id + '.years'))}</span></button>`).join('')}</div>
+    ${SCENARIO_LIST.length < 2 ? `<h3 style="margin-top:12px">${esc(t('era.' + era + '.name'))} <span class="mut">${esc(t('era.' + era + '.years'))}</span></h3>` : `<h3 style="margin-top:12px">${esc(t('ui.new.era'))}</h3>
+    <div class="eras">${SCENARIO_LIST.map(x => `<button data-m="era" data-era="${x.id}" class="era ${x.id === era ? 'on' : ''}"><b>${esc(t('era.' + x.id + '.name'))}</b><span class="mut">${esc(t('era.' + x.id + '.years'))}</span></button>`).join('')}</div>`}
     <p>${esc(t(`era.${era}.intro`))}</p>
     <p class="mut">${esc(t(`era.${era}.win`))} <a href="#" data-m="rules">${esc(t('ui.new.readRules'))}</a></p>
     ${!started && auto ? `<div class="slot"><span><b>${esc(t('ui.new.continue'))}</b><br><span class="mut">${esc(t('era.' + auto.scenario + '.name'))} · ${esc(gameWhere(auto))}</span></span><button class="go" data-m="continue">${esc(t('ui.continue'))}</button></div>` : ''}

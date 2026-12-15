@@ -67,6 +67,13 @@ export function useScenario(id: string): Scenario {
   addAll(s.locales);  // faction and unit ids may repeat between eras: the active era's names win
   return s;
 }
+/** add a scenario the game does not offer (the tests' fixtures), with its words */
+export function registerScenario(s: Scenario) {
+  SCENARIOS[s.id] = s;
+  addAll(s.locales);
+  // the active era's words win again
+  if (SCN) { addAll(SHARED); addAll(SCN.locales); }
+}
 // every era's words are available (the new-game dialog lists them all); the active era's are loaded last, so they win
 for (const x of SCENARIO_LIST) addAll(x.locales);
 useScenario(DEFAULT_SCENARIO);

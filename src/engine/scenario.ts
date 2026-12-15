@@ -66,7 +66,7 @@ export interface Scenario {
   optionalRules: OptionalRule[];
   /** the faction that the "restricted attack" optional rule holds back in round 1 */
   restrictedAttacker?: Power;
-  /** effects of this era's weapons; the 1942 weapons are built into the engine instead */
+  /** effects of this era's weapons; the world-war weapons (jets, rockets and the rest) are built into the engine instead */
   techEffects?: Record<Tech, TechEffect>;
   /** minor powers: they hold spaces and defend them, but never take a turn or buy anything */
   minors?: Faction[];
