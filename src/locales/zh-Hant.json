@@ -405,5 +405,11 @@
   "ui.envoy.sent": "本回合已遣使。",
   "ui.info.favour": "好感：{list}",
   "ui.info.favourOne": "{who} {n}/{of}",
-  "ui.info.refused": "{who}（拒絕往來）"
+  "ui.info.refused": "{who}（拒絕往來）",
+  "err.blockaded": "敵方戰船控制{river}：大軍無法從此渡江到{where}。",
+  "err.blockadedCombat": "敵方戰船控制{river}。請先派己方戰船駛入該段江面：渡江往{where}的部隊會等江上交戰的結果。",
+  "log.crossingWaits": "部隊在岸邊等候：{river}江面得勝後渡江往{where}。",
+  "log.crossingFails": "{who}的{unit}未能渡江往{where}：江面未能取勝。",
+  "ui.info.blockade": "此段江面控制渡口：{list}",
+  "ui.info.blockadeBy": "{who}的戰船封鎖渡口：{list}"
 }

@@ -27,6 +27,7 @@ export interface Unit {
   from?: string;              // last space before the current one (retreat choices)
   amphibious?: boolean;       // landed from the sea this turn: may not retreat
   pendingLanding?: string;    // amphibious landing waiting for a sea battle to clear the zone
+  crossing?: string;          // with pendingLanding: a river crossing waiting for the battle on this stretch
   sbr?: boolean;              // bomber flying a strategic bombing raid
   bbSupport?: string;         // battleship giving one-shot support to a landing in this territory
   name?: string;              // a general's id (Scenario.generals)

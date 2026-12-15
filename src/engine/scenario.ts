@@ -70,6 +70,8 @@ export interface Scenario {
   techEffects?: Record<Tech, TechEffect>;
   /** minor powers: they hold spaces and defend them, but never take a turn or buy anything */
   minors?: Faction[];
+  /** river blockades: crossing point id (a border's `point`) → the river stretch that watches it (blockade.ts) */
+  blockades?: Record<string, string>;
   /** winning minor powers over with envoys (see src/engine/diplomacy.ts) */
   diplomacy?: DiplomacySpec;
   /** alliances that a member may break at the start of its turn (see breakAlliance in game.ts) */

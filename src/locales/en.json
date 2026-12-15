@@ -435,5 +435,11 @@
   "ui.envoy.sent": "Envoy sent this turn.",
   "ui.info.favour": "Favour: {list}",
   "ui.info.favourOne": "{who} {n}/{of}",
-  "ui.info.refused": "{who} refused"
+  "ui.info.refused": "{who} refused",
+  "err.blockaded": "Enemy warships hold the {river}: no army can cross to {where} there.",
+  "err.blockadedCombat": "Enemy warships hold the {river}. Send your own warships onto it first: the crossing to {where} then waits for the battle on the river.",
+  "log.crossingWaits": "Troops wait to cross to {where} until the {river} is won.",
+  "log.crossingFails": "{who} {unit} cannot cross to {where}: the river was not won.",
+  "ui.info.blockade": "Blockades the crossing at {list}",
+  "ui.info.blockadeBy": "{who} blockades the crossing at {list}"
 }

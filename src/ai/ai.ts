@@ -5,6 +5,7 @@ import { apply, currentPower, enemiesAt, friendlyTerritory, isNeutral, pickLosse
 import { CAPITAL, LOSS_ORDER, SCN, SIDE, UNITS, attackValue, cost, defenseValue, isAir, isLand, isSea, moveValue, hasTag, useSides, stepCost, riverStops, terrainSpec, withBonus, BORDER_DEFENSE, CITY_DEFENSE, leadership } from '../engine/rules';
 import { wallsLeft, wallStrength } from '../engine/siege';
 import { commandOf, commanders, hasTrait, isGeneral, traitOf } from '../engine/generals';
+import { blockade, crossingsOf, holdsRiver, isWarship } from '../engine/blockade';
 import { envoyNeed, envoyPhase, envoyTargets, favourNeeded, favourOf } from '../engine/diplomacy';
 import { TERRITORY, ZONE, allNeighbors, borderBetween, canalNeighbors, coastOf, hasPoint, isTerritory, isZone, landNeighbors, seaNeighbors } from '../engine/board';
 
@@ -235,16 +236,46 @@ class Ctx {
     }
     return dist;
   }
+  /** stretches of river that enemy warships hold against a crossing from own land into enemy land,
+   * each with the worth of the best prize across it */
+  riverGoals(w = this.w): Map<string, number> {
+    const out = new Map<string, number>();
+    for (const z of new Set(Object.values(SCN.blockades ?? {}))) {
+      if (!holdsRiver(w, z, this.p)) continue;
+      let best = 0;
+      for (const [a, b] of crossingsOf(z)) for (const [x, y] of [[a, b], [b, a]]) {
+        const o = w.owner[y];
+        if (!friendlyTerritory(w, x, this.p) || !o || !enemySide(o, this.p)) continue;
+        best = Math.max(best, TERRITORY[y].ipc + 1 + (y === CAPITAL[o] ? 30 : 0) + (w.ic[y] ? 4 : 0));
+      }
+      if (best) out.set(z, best);
+    }
+    return out;
+  }
+  /** stretches of river that guard a crossing between own land and enemy land */
+  stations(w = this.w): Set<string> {
+    const out = new Set<string>();
+    for (const z of new Set(Object.values(SCN.blockades ?? {}))) for (const [a, b] of crossingsOf(z)) for (const [x, y] of [[a, b], [b, a]]) {
+      const o = w.owner[y];
+      if (friendlyTerritory(w, x, this.p) && o && enemySide(o, this.p)) out.add(z);
+    }
+    return out;
+  }
+  /** whether an enemy land unit is within `steps` land steps of t, not counting rivers held against it */
+  reaches(w: GameState, u: Unit, t: string, steps: number): boolean {
+    if (!isTerritory(u.at)) return false;
+    const ok = (a: string, b: string) => landNeighbors(a).has(b) && !riverShut(w, u.owner, a, b);
+    if (ok(u.at, t)) return true;
+    return steps > 1 && [...landNeighbors(u.at)].some(a => a !== t && ok(u.at, a) && ok(a, t));
+  }
   /** enemy pieces that could attack a territory on their next turn */
   threatUnits(t: string, w = this.w): UnitType[] {
     const out: UnitType[] = [];
-    const land1 = landNeighbors(t), land2 = new Set<string>();
-    for (const a of land1) for (const b of landNeighbors(a)) if (b !== t) land2.add(b);
     const air = spaceDist(t, 6);
     for (const u of w.units) {
       if (!enemySide(u.owner, this.p) || u.onTransport) continue;
       const mv = moveValue(u.type, w.tech[u.owner]);
-      if ((u.type === 'inf' && land1.has(u.at)) || (u.type === 'arm' && (land1.has(u.at) || land2.has(u.at))) || (isAir(u.type) && (air[u.at] ?? 99) <= mv - 1)) out.push(u.type);
+      if ((u.type === 'inf' && this.reaches(w, u, t, 1)) || (u.type === 'arm' && this.reaches(w, u, t, 2)) || (isAir(u.type) && (air[u.at] ?? 99) <= mv - 1)) out.push(u.type);
     }
     // landings from the sea: enemy transports within two zones of this coast
     const near = new Set<string>();
@@ -308,14 +339,12 @@ class Ctx {
   /** rough attack strength the enemy could bring against a territory next turn */
   threat(t: string, w = this.w): number {
     let sum = 0;
-    const land1 = landNeighbors(t), land2 = new Set<string>();
-    for (const a of land1) for (const b of landNeighbors(a)) if (b !== t) land2.add(b);
     const air = spaceDist(t, 6);
     for (const u of w.units) {
       if (!enemySide(u.owner, this.p) || u.onTransport) continue;
       const tech = w.tech[u.owner];
-      if (u.type === 'inf' && land1.has(u.at)) sum += attackValue('inf', tech);
-      else if (u.type === 'arm' && (land1.has(u.at) || land2.has(u.at))) sum += attackValue('arm', tech);
+      if (u.type === 'inf' && this.reaches(w, u, t, 1)) sum += attackValue('inf', tech);
+      else if (u.type === 'arm' && this.reaches(w, u, t, 2)) sum += attackValue('arm', tech);
       else if (isAir(u.type) && (air[u.at] ?? 99) <= moveValue(u.type, tech) - 1) sum += attackValue(u.type, tech);
     }
     return sum;
@@ -354,6 +383,25 @@ class Ctx {
       const light = UNITS.sub ? 'sub' : Object.keys(UNITS).filter(t => isSea(t) && t !== 'tr' && UNITS[t].attack > 0).sort((a, b) => UNITS[a].cost - UNITS[b].cost)[0];
       if (enemyNavy > ownNavy && money >= 30 && (fd[coastalIcs[0]] ?? 99) > 2) buy(enemyNavy > 8 ? 'bb' : light);
     }
+    // warships to win a stretch of river the enemy holds against a crossing, built at a yard beside it
+    // and warships to keep the stretches that guard own land, against the enemy's warships in reach
+    const rivers = this.riverGoals();
+    {
+      let need = 0;
+      const yardNear = (z: string) => { const near = spaceDistSea(z, 2); return coastalIcs.some(t => [...coastOf(t)].some(c => near[c] !== undefined)); };
+      const strength = (z: string, mine: boolean, d: number) => {
+        const near = spaceDistSea(z, d);
+        return s.units.filter(u => isWarship(u.type) && near[u.at] !== undefined && (mine ? u.owner === p : enemySide(u.owner, p)))
+          .reduce((a, u) => a + (mine ? attackValue(u.type, tech) + defenseValue(u.type, tech) : 2 * attackValue(u.type, s.tech[u.owner])) / 2, 0);
+      };
+      if (!threatened) for (const z of rivers.keys()) if (yardNear(z)) need = Math.max(need, strength(z, false, 0) * 1.5 + 2 - strength(z, true, 2));
+      for (const z of this.stations()) if (yardNear(z)) need = Math.max(need, strength(z, false, 2) * 1.3 + 1 - strength(z, true, 1));
+      for (let i = 0; i < 3 && need > 0; i++) {
+        const t: UnitType = need > 2 && money >= cost('bb', tech) + 12 ? 'bb' : 'mc';
+        if (!UNITS[t] || !buy(t)) break;
+        need -= attackValue(t, tech);
+      }
+    }
     const ftrs = this.mine().filter(u => u.type === 'ftr').length;
     if (!threatened && money >= 27 && ftrs < 10) buy('ftr');
     // a couple of siege engines, in eras with walled cities, for armies not on the defensive
@@ -386,6 +434,7 @@ class Ctx {
     type Target = { at: string; value: number; land: boolean };
     const targets: Target[] = [];
     const wooed = courted(s, p);
+    const goals = this.riverGoals();
     for (const t in TERRITORY) {
       const o = s.owner[t];
       if (!o || !enemySide(o, p) || wooed.has(o)) continue; // not a minor power it is courting
@@ -394,7 +443,8 @@ class Ctx {
     }
     for (const z in ZONE) {
       const e = enemiesAt(s, z, p);
-      if (e.length) targets.push({ at: z, value: e.reduce((a, u) => a + UNITS[u.type].cost, 0) / 6, land: false });
+      // a stretch of river held against a crossing is worth what lies across it, and is fought first
+      if (e.length) targets.push({ at: z, value: e.reduce((a, u) => a + UNITS[u.type].cost, 0) / 6 + (goals.get(z) ?? 0) * 1.1, land: false });
     }
     targets.sort((a, b) => b.value - a.value);
 
@@ -405,7 +455,7 @@ class Ctx {
       const defenders = enemiesAt(s, tg.at, p).filter(u => u.type !== 'aa' && !u.onTransport);
       const hasAA = enemiesAt(s, tg.at, p).some(u => u.type === 'aa');
       const defTypes: UnitType[] = [...defenders.map(u => u.type), ...(hasAA ? ['aa' as UnitType] : [])];
-      const prize = (tg.land ? TERRITORY[tg.at].ipc * 3 + tg.value : 0) + defenders.reduce((a, u) => a + UNITS[u.type].cost, 0);
+      const prize = (tg.land ? TERRITORY[tg.at].ipc * 3 + tg.value : (goals.get(tg.at) ?? 0) * 2) + defenders.reduce((a, u) => a + UNITS[u.type].cost, 0);
       const defTech = defenders[0] ? s.tech[defenders[0].owner] ?? [] : [];
       const walls = tg.land ? wallsLeft(s, tg.at) : 0;
       const lead = () => leads(s, tg.at, p, chosen.flatMap(o => o.units), defenders, tg.land);
@@ -416,7 +466,7 @@ class Ctx {
         for (const u of this.mine()) {
           if (used.has(u.id) || !isLand(u.type) || u.type === 'aa' || u.moved || u.cargoDone || u.onTransport || !isTerritory(u.at) || !canLeave(u)) continue;
           // one step, or two through own land, within the unit's movement over this terrain
-          const path = landReach(u.at, moveValue(u.type, tech) - u.moved, true, x => x === tg.at || (friendlyTerritory(s, x, p) && !enemiesAt(s, x, p).length)).get(tg.at);
+          const path = landReach(u.at, moveValue(u.type, tech) - u.moved, true, x => x === tg.at || (friendlyTerritory(s, x, p) && !enemiesAt(s, x, p).length), crossable(this.w, p, true)).get(tg.at);
           if (path && path.length <= 2) opts.push({ units: [u], cmds: [{ t: 'move', units: [u.id], path }], strength: attackValue(u.type, tech), from: path.length > 1 ? path[0] : u.at });
         }
         // amphibious: a transport loads on one coast and lands its troops here
@@ -543,7 +593,7 @@ class Ctx {
       let k = 0;
       for (const u of this.mine().filter(u => isLand(u.type) && !isGeneral(u) && u.at !== cap && !u.phaseMoved && !u.cargoDone && !u.onTransport && isTerritory(u.at) && landNeighbors(u.at).has(cap))) {
         if (k++ % 3 === 0 && this.danger(cap) <= 0.1) break;
-        const path = landReach(u.at, moveValue(u.type, tech) - u.moved, u.moved === 0, x => friendlyTerritory(this.w, x, p) && !enemiesAt(this.w, x, p).length).get(cap);
+        const path = landReach(u.at, moveValue(u.type, tech) - u.moved, u.moved === 0, x => friendlyTerritory(this.w, x, p) && !enemiesAt(this.w, x, p).length, crossable(this.w, p, false)).get(cap);
         if (path) this.try({ t: 'move', units: [u.id], path });
       }
     }
@@ -556,7 +606,7 @@ class Ctx {
       if (here === undefined || here <= 1) continue;
       if (guard.has(u.id)) continue;
       if (u.type === 'aa' && this.w.ic[u.at]) continue;
-      const reach = landReach(u.at, moveValue(u.type, tech) - u.moved, u.moved === 0, x => friendlyTerritory(this.w, x, p) && !enemiesAt(this.w, x, p).length);
+      const reach = landReach(u.at, moveValue(u.type, tech) - u.moved, u.moved === 0, x => friendlyTerritory(this.w, x, p) && !enemiesAt(this.w, x, p).length, crossable(this.w, p, false));
       const best = [...reach.keys()].filter(x => fd[x] !== undefined && fd[x] < here).sort((a, b) => fd[a] - fd[b] || this.defense(b) - this.defense(a))[0];
       if (best) this.try({ t: 'move', units: [u.id], path: reach.get(best)! });
     }
@@ -564,8 +614,23 @@ class Ctx {
     this.placeGenerals();
     // 5. transports ferry stranded troops toward the front
     for (const tr of this.mine().filter(u => u.type === 'tr' && !u.phaseMoved && !u.done)) this.ferry(tr.id);
-    // 6. warships stay with the transports
-    for (const sh of this.mine().filter(u => isSea(u.type) && u.type !== 'tr' && !u.phaseMoved)) {
+    // 6. warships hold the stretches of river that guard own land against a crossing, then close on the
+    //    stretches the enemy holds against own crossings, then stay with the transports
+    const stations = this.stations();
+    const goals = [...this.riverGoals().keys()];
+    for (const sh of this.mine().filter(u => isWarship(u.type) && !u.phaseMoved)) {
+      if (stations.has(sh.at) && !enemiesAt(this.w, sh.at, p).length) continue;
+      const open = [...stations].filter(z => !enemiesAt(this.w, z, p).length && !this.w.units.some(u => u.at === z && isWarship(u.type) && !enemySide(u.owner, p)));
+      const left = moveValue(sh.type, tech) - sh.moved;
+      let route = open.length ? seaRoute(this.w, p, sh.at, new Set(open), left) : null;
+      if (!route && goals.length) {
+        const near = new Set(goals.flatMap(z => [...seaNeighbors(z)]).filter(z => !enemiesAt(this.w, z, p).length));
+        if (!near.has(sh.at)) route = seaRoute(this.w, p, sh.at, near, 8)?.slice(0, left) ?? null;
+        else continue;
+      }
+      if (route) { if (route.length) this.try({ t: 'move', units: [sh.id], path: route }); continue; }
+    }
+    for (const sh of this.mine().filter(u => isSea(u.type) && u.type !== 'tr' && !u.phaseMoved && !stations.has(u.at))) {
       const trs = this.mine().filter(u => u.type === 'tr').map(u => u.at);
       if (!trs.length || trs.includes(sh.at)) continue;
       const route = seaRoute(this.w, p, sh.at, new Set(trs), moveValue(sh.type, tech));
@@ -585,7 +650,7 @@ class Ctx {
     const gens = this.mine().filter(u => isGeneral(u) && !u.phaseMoved && !u.cargoDone && !u.onTransport && isTerritory(u.at))
       .sort((a, b) => leadership(b) - leadership(a));
     for (const g of gens) {
-      const reach = landReach(g.at, moveValue(g.type, tech) - g.moved, g.moved === 0, x => friendlyTerritory(this.w, x, p) && !enemiesAt(this.w, x, p).length);
+      const reach = landReach(g.at, moveValue(g.type, tech) - g.moved, g.moved === 0, x => friendlyTerritory(this.w, x, p) && !enemiesAt(this.w, x, p).length, crossable(this.w, p, false));
       const score = (x: string) => this.generalValue(g, x, fd);
       const best = [...reach.keys()].sort((a, b) => score(b) - score(a))[0];
       if (best && score(best) > score(g.at) + 1) this.try({ t: 'move', units: [g.id], path: reach.get(best)! });
@@ -679,7 +744,9 @@ class Ctx {
       else if (isSea(type as UnitType)) {
         const zones = factories.flatMap(t => [...coastOf(t)]);
         const trWaiting = (z: string) => [...coastOf(z)].reduce((a, t) => a + this.mine().filter(u => u.at === t && isLand(u.type)).length, 0);
-        spots = [...new Set(zones)].sort((a, b) => trWaiting(b) - trWaiting(a));
+        const rivers = isWarship(type) ? [...this.riverGoals().keys(), ...this.stations()] : [];
+        const toRiver = (z: string) => rivers.length ? Math.min(...rivers.map(r => spaceDistSea(r, 4)[z] ?? 9)) : 0;
+        spots = [...new Set(zones)].filter(z => this.w.options.navalPlacementEnemyZones || !enemiesAt(this.w, z, p).length).sort((a, b) => toRiver(a) - toRiver(b) || trWaiting(b) - trWaiting(a));
       } else {
         const capDanger = this.w.owner[cap] === p && this.danger(cap) > 0.1;
         spots = [...factories].sort((a, b) => (capDanger ? (a === cap ? -1 : b === cap ? 1 : 0) : 0) || (fd[a] ?? 99) - (fd[b] ?? 99) || (a === cap ? -1 : 1));
@@ -698,7 +765,7 @@ class Ctx {
  * terrain of the space entered, crossing a river away from a ford must be the last step, and a unit
  * that has not moved may always take one step. Cheapest path to each reachable space, start excluded.
  */
-export function landReach(from: string, left: number, unmoved: boolean, pass: (x: string) => boolean = () => true): Map<string, string[]> {
+export function landReach(from: string, left: number, unmoved: boolean, pass: (x: string) => boolean = () => true, cross: (a: string, b: string) => boolean = () => true): Map<string, string[]> {
   type Label = { cost: number; path: string[]; stopped: boolean };
   // the cheapest way to each space, and the cheapest that may still go on (not ended by a river)
   const any = new Map<string, Label>(), free = new Map<string, Label>();
@@ -709,7 +776,7 @@ export function landReach(from: string, left: number, unmoved: boolean, pass: (x
     const l = queue.shift()!;
     if (l.stopped) continue;
     for (const n of landNeighbors(at(l))) {
-      if (n === from || l.path.includes(n) || !pass(n)) continue;
+      if (n === from || l.path.includes(n) || !pass(n) || !cross(at(l), n)) continue;
       const path = [...l.path, n], cost = l.cost + stepCost(n);
       if (cost > left && !(unmoved && path.length === 1)) continue;
       const lab = { cost, path, stopped: riverStops(at(l), n) };
@@ -720,6 +787,19 @@ export function landReach(from: string, left: number, unmoved: boolean, pass: (x
     }
   }
   return new Map([...any].map(([k, v]) => [k, v.path]));
+}
+
+/** whether p's armies may cross from a to b now: not over a river held by enemy warships, unless (in a
+ * combat move) its own warships are on that stretch to fight for it */
+export const crossable = (s: GameState, p: Power, combat: boolean) => (a: string, b: string) => {
+  const z = blockade(s, a, b, p);
+  return !z || (combat && holdsRiver(s, z, p, false));
+};
+/** whether enemy armies (of power e) are kept from crossing from a to b next turn: p's warships hold the
+ * stretch and e has no warship on it or beside it to fight for it */
+function riverShut(s: GameState, e: Power, a: string, b: string): boolean {
+  const z = blockade(s, a, b, e);
+  return !!z && !s.units.some(u => u.owner === e && isWarship(u.type) && (u.at === z || seaNeighbors(z).has(u.at)));
 }
 
 /** breadth-first distances over every kind of space (air movement) */

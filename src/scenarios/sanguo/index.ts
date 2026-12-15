@@ -81,6 +81,8 @@ export const sanguo: Scenario = {
     minor('shixie', '#b87a33', '#f1d4aa', '#63400f', { jiaozhi: 'i2', nanhai: 'i1', cangwu: 'i1', yulin: 'i1', hepu: 'i1', jiuzhen: 'i1' }),
   ],
   alliances: [{ side: 'sunliu', members: ['wu', 'shu'], term: ALLIANCE_TERM }],
+  // the 長江 crossings and the stretch of river that watches each: enemy warships there block the crossing
+  blockades: { jingkou: 'r_jiangkou', niuzhu: 'r_ruxu', xunyang: 'r_xunyang', chibi: 'r_xiakou', gongan: 'r_jing' },
   // envoys: 5 gold a die, a point of favour on 2 or less, unless a minor power leans one way (0: will not
   // receive that faction's envoys at all).
   // 劉璋 invited 劉備 into 益州, and feared 曹操 and the 孫 clan alike; 士燮 submitted to 孫權 in 210;

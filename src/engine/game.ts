@@ -10,6 +10,7 @@ import { nationalProduction } from './setup';
 import { m, type Msg, type Param } from '../i18n/i18n';
 import { wallStrength, wallsLeft, damageWalls, engineDamage, repairWalls } from './siege';
 import { command, hasTrait } from './generals';
+import { blockade, holdsRiver } from './blockade';
 import { REFUSED, envoyNeed, envoyPhase, envoyTargets, favourNeeded, favourOf } from './diplomacy';
 
 // ---------- small helpers ----------
@@ -301,6 +302,14 @@ function moveLand(c: Ctx, p: Power, us: Unit[], start: string, path: string[], c
     if (left < pathCost && !(u.moved === 0 && path.length === 1)) fail(pathCost > path.length ? 'tooFarTerrain' : 'tooFar', { unit: U(u.type) });
     if (u.type === 'aa' && combat) fail('aaNoCombat');
   }
+  // a crossing whose river stretch enemy warships hold
+  const last = path.length > 1 ? path[path.length - 2] : start, dest0 = path[path.length - 1];
+  const blocked = blockade(s, last, dest0, p);
+  for (let k = 0; k < path.length - 1; k++) {
+    const z = blockade(s, k ? path[k - 1] : start, path[k], p);
+    if (z) fail('blockaded', { where: name(path[k]), river: name(z) });
+  }
+  if (blocked && !(combat && holdsRiver(s, blocked, p, false))) fail(combat ? 'blockadedCombat' : 'blockaded', { where: name(dest0), river: name(blocked) });
   if (combat) {
     const dest = path[path.length - 1];
     if (!enemyOrNeutral(s, dest, p) && !enemiesAt(s, dest, p).length) fail('combatLand');
@@ -321,6 +330,12 @@ function moveLand(c: Ctx, p: Power, us: Unit[], start: string, path: string[], c
     }
   }
   const from = path.length > 1 ? path[path.length - 2] : start;
+  if (blocked) {
+    // the crossing waits on the bank for the battle on the river
+    for (const u of us) { u.at = from; u.pendingLanding = dest0; u.crossing = blocked; u.moved += pathCost; u.from = from; u.phaseMoved = 'combat'; }
+    log(c, 'crossingWaits', { where: name(dest0), river: name(blocked) });
+    return;
+  }
   for (const u of us) { u.at = path[path.length - 1]; u.moved += pathCost; u.from = from; u.phaseMoved = combat ? 'combat' : 'noncombat'; }
 }
 
@@ -534,7 +549,7 @@ function createBattles(c: Ctx, p: Power) {
     if (comers.length) land.push(mk(at, 'land'));
   }
   for (const b of land) {
-    const zones = new Set(s.units.filter(u => u.pendingLanding === b.at).map(u => u.at));
+    const zones = new Set(s.units.filter(u => u.pendingLanding === b.at).map(u => u.crossing ?? u.at));
     const dep = sea.find(x => zones.has(x.at));
     if (dep) b.dependsOn = dep.id;
     // battleships in a zone the assault came from, with no sea battle there, give one-shot support
@@ -648,7 +663,11 @@ function stepOnce(c: Ctx, b: Battle) {
         const dep = battleById(s, b.dependsOn);
         const zoneClear = dep.result === 'attackerWins';
         for (const u of s.units.filter(x => x.pendingLanding === b.at)) {
-          if (zoneClear && !enemiesAt(s, u.at, b.attacker).length) { u.from = u.at; u.at = b.at; u.onTransport = undefined; u.amphibious = true; }
+          if (u.crossing) {
+            // a river crossing: over the river if it was won (river bonus as usual), otherwise it stays on the bank
+            if (zoneClear) { u.at = b.at; } else log(c, 'crossingFails', { who: P(u.owner), unit: unitName(u), where: name(b.at) });
+            u.crossing = undefined;
+          } else if (zoneClear && !enemiesAt(s, u.at, b.attacker).length) { u.from = u.at; u.at = b.at; u.onTransport = undefined; u.amphibious = true; }
           u.pendingLanding = undefined;
         }
       }
@@ -903,7 +922,7 @@ function endPhase(c: Ctx, p: Power) {
       const open = s.battles.filter(b => b.step !== 'done');
       if (open.length) fail('battlesLeft', { where: open.map(b => name(b.at)) });
       s.battles = [];
-      for (const u of s.units) { u.pendingLanding = undefined; u.bbSupport = undefined; }
+      for (const u of s.units) { u.pendingLanding = undefined; u.crossing = undefined; u.bbSupport = undefined; }
       s.phase = 'nonCombatMove';
       break;
     }

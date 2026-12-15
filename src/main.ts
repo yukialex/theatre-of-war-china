@@ -19,6 +19,7 @@ import './locales';
 import { wallStrength, wallsLeft, isCutOff } from './engine/siege';
 import { traitOf } from './engine/generals';
 import { REFUSED, envoyNeed, envoyPhase, envoyTargets, favourNeeded, favourOf } from './engine/diplomacy';
+import { isWarship } from './engine/blockade';
 
 // ---------- language ----------
 const LANG_KEY = 'tow-lang';
@@ -505,12 +506,16 @@ function renderInfo() {
     const trait = traitOf(u), args = { name: t('general.' + u.name), who: fname(u.owner), n: leadership(u) };
     return trait ? t('ui.info.generalTrait', { ...args, trait: t('trait.' + trait) }) : t('ui.info.general', args);
   });
+  // a stretch of river that watches a crossing, and whose warships close it
+  const crossings = isZone(id) ? Object.entries(SCN.blockades ?? {}).filter(([, z]) => z === id).map(([pt]) => pname(pt)) : [];
+  const holders = [...new Set(G.units.filter(u => u.at === id && isWarship(u.type)).map(u => u.owner))];
+  const river = crossings.length ? holders.length ? t('ui.info.blockadeBy', { who: listText(holders.map(fname)), list: listText(crossings) }) : t('ui.info.blockade', { list: listText(crossings) }) : '';
   // a minor power's favour with each faction
   const minor = owner && SCN.diplomacy?.minors[owner] ? owner : null;
   const favour = minor ? listText(TURN_ORDER.filter(q => G.favour?.[minor]?.[q] !== undefined).map(q => favourOf(G, minor, q) === REFUSED
     ? t('ui.info.refused', { who: fname(q) }) : t('ui.info.favourOne', { who: fname(q), n: favourOf(G, minor, q), of: favourNeeded(minor) }))) : '';
   $('info').innerHTML = `<h3>${esc(pname(id))}</h3>${favour ? `<p class="mut">${esc(t('ui.info.favour', { list: favour }))}</p>` : ''}
-    <p class="mut">${esc(about)}</p>${land ? `<p class="mut">${esc(land)}</p>` : ''}${points ? `<p class="mut">${esc(points)}</p>` : ''}${walls ? `<p>${esc(walls)}</p>` : ''}
+    <p class="mut">${esc(about)}</p>${land ? `<p class="mut">${esc(land)}</p>` : ''}${river ? `<p>${esc(river)}</p>` : ''}${points ? `<p class="mut">${esc(points)}</p>` : ''}${walls ? `<p>${esc(walls)}</p>` : ''}
     ${gens.length ? `<p>${esc(listText(gens))}</p>` : ''}
     <div class="ulist">${[...by.entries()].map(([k, n]) => { const [o, ty, c] = k.split(':'); return `<div class="row">${pieceIcon(ty as UnitType, o as Power, 30, n)}<span class="grow">${esc(t(c ? 'ui.info.pieceAboard' : 'ui.info.piece', { who: fname(o), unit: uname1(ty), n }))}</span></div>`; }).join('') || `<p class="mut">${esc(t('ui.info.empty'))}</p>`}</div>
     <p class="mut">${esc(t('ui.info.next', { list: listText(nb.map(pname)) }))}</p>`;
