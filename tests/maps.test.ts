@@ -5,8 +5,10 @@ import type { MapData } from '../src/engine/board';
 import world1942 from './fixtures/world1942/map.json';
 import sanguo from '../src/scenarios/sanguo/map.json';
 import sanguoPlaces from '../src/scenarios/sanguo/places.json';
+import zhanguo from '../src/scenarios/zhanguo/map.json';
+import zhanguoPlaces from '../src/scenarios/zhanguo/places.json';
 
-const maps: [string, MapData][] = [['world1942', world1942 as unknown as MapData], ['sanguo', sanguo as unknown as MapData]];
+const maps: [string, MapData][] = [['world1942', world1942 as unknown as MapData], ['sanguo', sanguo as unknown as MapData], ['zhanguo', zhanguo as unknown as MapData]];
 
 describe.each(maps)('map %s', (_, map) => {
   const ter = new Set(map.territories.map(t => t.id)), zon = new Set(map.zones.map(z => z.id));
@@ -69,5 +71,35 @@ describe('the 三國 map', () => {
       const b = m.borders!.find(x => [x.a, x.b].includes('hanzhong') && [x.a, x.b].includes(n));
       expect(b?.kind, n).toBe('pass');
     }
+  });
+});
+
+describe('the 戰國 map', () => {
+  const m = zhanguo as unknown as MapData;
+  const linked = (a: string, b: string) => m.landLinks.some(([x, y]) => (x === a && y === b) || (x === b && y === a));
+  const border = (a: string, b: string) => m.borders!.find(x => [x.a, x.b].includes(a) && [x.a, x.b].includes(b));
+  it('has the 九州 and a walled capital for each of the seven states', () => {
+    expect(m.territories.length).toBeGreaterThanOrEqual(60);
+    expect(m.regions).toHaveLength(11);
+    for (const c of ['neishi', 'daliang', 'xinzheng', 'handan', 'linzi', 'ying', 'ji'])
+      expect(m.territories.find(t => t.id === c)!.points?.some(p => p.kind === 'city'), c).toBe(true);
+  });
+  it('names every space, point and region in both languages', () => {
+    const ids = [...m.territories.map(t => 'place.' + t.id), ...m.zones.map(z => 'place.' + z.id),
+      ...m.territories.flatMap(t => (t.points ?? []).map(p => 'place.' + p.id)), ...m.regions!.map(r => 'region.' + r.id)];
+    for (const lang of ['zh-Hant', 'en'] as const) {
+      const names = zhanguoPlaces[lang] as Record<string, string>;
+      expect(ids.filter(k => !names[k]), lang).toEqual([]);
+    }
+  });
+  it('guards 關中 with passes: 函谷關 and 武關', () => {
+    expect(border('hexi', 'shan')?.kind).toBe('pass');
+    expect(border('shang', 'wan')?.kind).toBe('pass');
+    expect(linked('neishi', 'hanzhong')).toBe(false);
+  });
+  it('reaches 蜀 from 漢中 only by the 石牛道, and crosses the 太行 only at its passes', () => {
+    expect(border('hanzhong', 'shu')?.kind).toBe('pass');
+    expect(linked('handan', 'jinyang')).toBe(false);
+    expect(border('zhongshan', 'jinyang')?.kind).toBe('pass');
   });
 });

@@ -9,7 +9,8 @@
     "test": "vitest run",
     "selfplay": "SELFPLAY=1 vitest run selfplay",
     "balance": "SELFPLAY=1 vitest run balance",
-    "map:sanguo": "node tools/build-map-sanguo.mjs"
+    "map:sanguo": "node tools/build-map-sanguo.mjs",
+    "map:zhanguo": "node tools/build-map-zhanguo.mjs"
   },
   "repository": {
     "type": "git",

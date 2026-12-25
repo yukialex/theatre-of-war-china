@@ -780,7 +780,7 @@ class Ctx {
         spots = [...new Set(zones)].filter(z => this.w.options.navalPlacementEnemyZones || !enemiesAt(this.w, z, p).length).sort((a, b) => toRiver(a) - toRiver(b) || trWaiting(b) - trWaiting(a));
       } else {
         const capDanger = this.w.owner[cap] === p && this.danger(cap) > 0.1;
-        spots = [...factories].sort((a, b) => (capDanger ? (a === cap ? -1 : b === cap ? 1 : 0) : 0) || (fd[a] ?? 99) - (fd[b] ?? 99) || (a === cap ? -1 : 1));
+        spots = factories.filter(t => placementCapacity(this.w, p, t) > 0).sort((a, b) => (capDanger ? (a === cap ? -1 : b === cap ? 1 : 0) : 0) || (fd[a] ?? 99) - (fd[b] ?? 99) || (a === cap ? -1 : 1));
       }
       if (!spots.some(x => this.try({ t: 'place', type, at: x }))) {
         // cannot be placed anywhere: drop it from the plan

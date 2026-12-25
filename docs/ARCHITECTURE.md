@@ -19,6 +19,7 @@ src/scenarios/
     places.json        names of its 郡, 州, cities, passes, fords and waters in each language (built with the map)
     pieces.ts          piece silhouettes
     locales/           its other words in each language
+  zhanguo/             戰國, the same shape (map built by tools/build-map-zhanguo.mjs)
 ```
 
 The test fixture `tests/fixtures/world1942/` has the same shape: `index.ts` (factions, units, weapons table, costs, optional rules, victory check, status line), `map.json`, `pieces.ts` and `locales/`. Its map was built by a tool that has since been removed and is kept as it is.
@@ -92,7 +93,8 @@ src/
   ui/            board, pieces, battle board, dice tray, names in the current language
   ai/            computer player
   net/           transport for online play (later; LocalTransport first)
-tools/build-map-sanguo.mjs  builds the 三國 map from its own tables and Natural Earth rivers
+tools/mapkit.mjs   builds an era's map from tables of spaces, passes, ridges and seas, with Natural Earth rivers
+tools/build-map-sanguo.mjs, build-map-zhanguo.mjs  the 三國 and 戰國 tables
 tests/           one test per rule; fixtures/world1942 is the world-war scenario the engine tests use
 docs/            this file
 ```

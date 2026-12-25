@@ -58,7 +58,7 @@ Names follow each era: 郡/州 under 三國, 郡 under 戰國, 府/省 for 明�
 - Terrain (relief, rivers, coast) comes from public data, as the current map builder already does with Natural Earth.
 - Historical borders: CHGIS (China Historical GIS, Harvard and Fudan) was checked and is **not used**. Its V6 licence allows academic research only and forbids commercial use and redistribution ([CHGIS V6](https://chgis.fas.harvard.edu/data/chgis/v6/), [Dataverse](https://dataverse.harvard.edu/dataverse/chgis_v6)), and its prefecture boundaries are complete only for 1350–1911, so 三國 borders would have gaps anyway.
 - Instead each era's spaces are this game's own design: a table of spaces with a point near each seat, grown over a fine grid up to a set distance, unable to cross the 長江 (below 夷陵) or the main ridges (秦嶺, 大巴山). Borders follow those barriers and are otherwise approximate. Coastline, rivers and lakes are Natural Earth (public domain).
-- One builder per era writes `src/scenarios/<era>/map.json`: `tools/build-map-sanguo.mjs` for 三國 (see the README).
+- One builder per era writes `src/scenarios/<era>/map.json`: `tools/build-map-sanguo.mjs` for 三國 and `tools/build-map-zhanguo.mjs` for 戰國, both tables for the shared `tools/mapkit.mjs` (see the README).
 
 ## Engine changes
 
@@ -178,6 +178,9 @@ The Han 州: 司隸, 豫, 兗, 徐, 青, 冀, 幽, 并, 涼, 雍, 益, 荊, 揚,
    - **Balance after 3i:** with the turn limit, 魏 18 and the alliance 22 of 40 games. 12 games ended by conquest (4 before the fixes); the rest at the limit, where the alliance held 0–1 walled cities in 14 games and 9–10 in 15, so the war usually tips well before round 15. Without the turn limit, the alliance won 11 of 20, 魏 6, and 3 were still undecided at round 30: the longer the war, the more the alliance gains, so the limit is what gives 魏 its chances. 劉璋 joined 蜀 in 32 of 40 games and 士燮 joined 吳 in 13; 張魯 and 公孫康 never joined anyone, because the computer 魏 never sends envoys (its bargain rule finds them too dear). Teaching it to court them would favour 魏 and needs a balance run of its own.
    - **Step 3 is done** apart from that open point.
 4. **戰國七雄.** Seven factions, 合縱連橫 alliances, 變法 reforms, chariots.
+   - **Done in step 4a:** 戰國 is playable as a second era (see "戰國" below): seven states each for itself, nine minor powers that can be won over by envoys, chariots as a unit of their own, victory by four of the seven capitals or, with the 20-round limit, by the most walled cities. The era picker is back in the new-game dialog. The map builder was split into shared code (`tools/mapkit.mjs`) and one table file per era; the 三國 map it builds is byte for byte the same as before.
+   - **Balance after 4a:** in 20 computer-only games (20 rounds) 楚 won 13 and 秦 7; the other five states never won. A first version gave 楚 income 21 against 7–11 for the rest, and 楚 won 18 of 20; 楚's poorer southern 郡 now produce less (16), and 秦 one more (8). The computer has no idea of a balance of power yet, so nothing stops the leader; 合縱連橫 (step 4c) is the rule meant to do that.
+   - **Next:** 4b chariots that suffer in rough ground and cavalry that do not, 4c 合縱連橫 treaties, 4d 變法 reforms (such as 胡服騎射 for cavalry and 商鞅變法 for 秦), generals of the era, then the computer player and balance.
 5. **明末清初.** Firearms, cannon, 八旗, a roaming rebel faction, historical events.
 6. **國共內戰.** Railways, supply, guerrillas, aircraft and tanks.
 7. English translation, Simplified Chinese, and later online play.
@@ -194,6 +197,17 @@ Built by `tools/build-map-sanguo.mjs`; all of its data is in that file's tables.
 - **Passes:** 潼關, 函谷關, 武關, 斜谷, 子午谷, 陽平關, 劍閣, 米倉道, 陰平道, 夷陵, 井陘, 壺關, 天井關, 句注, 居庸關. The 秦嶺 and 大巴山 close every other border into 漢中 and 益州 from the north.
 - **Walled cities:** 洛陽, 許, 鄴, 長安, 成都, 建業, 襄陽, 江陵, 合肥, 宛, 壽春, 南鄭.
 - The rivers are today's courses from Natural Earth. The 淮水 then reached the sea on its own; the board does not show that.
+
+## 戰國
+
+Provisional choices of step 4a, all open to change.
+
+- **Start:** 334 BC, the year the rulers of 齊 and 魏 recognised each other as kings at 徐州 (徐州相王). Turn order 齊, 楚, 燕, 韓, 趙, 魏, 秦, the order in which they are traditionally named; each state is its own side. 秦 is played by a person by default, the rest by the computer.
+- **Map** (`tools/build-map-zhanguo.mjs`): 69 spaces in the 九州 (雍, 梁, 冀, 并, 幽, 青, 兗, 徐, 豫, 荊, 揚; simplified), 3 seas (渤海, 黃海, 東海), no navigable river stretches yet. Ridges: 秦嶺, 大巴山, 太行山. Passes: 函谷關, 武關, 褒斜道, 石牛道, 扞關, 井陘, 滏口陘, 太行陘, 句注, 居庸關; 孟津 is a ford. No river is a barrier: 楚 holds both banks of the 長江. 魏 is the state with the id `liang` (it was also called 梁 after moving to 大梁), since `wei` is 曹魏 in 三國.
+- **Walled cities:** the seven capitals (咸陽, 大梁, 新鄭, 邯鄲, 臨淄, 郢, 薊) and 安邑, 晉陽, 即墨, 宛, 陳, 成周, 靈壽. 宜陽 was left out because, with 周 between it and 韓, it would start cut off.
+- **Minor powers:** 周 (雒邑), 宋, 魯, 衛, 中山, 蜀, 巴, 越, 義渠. Envoys as in 三國, with leanings: 衛 to 魏; 中山 to 齊 and against 趙; 巴 to 秦; 越 to 齊 and against 楚; 義渠 against 秦; 魯 against 齊. The steppe (雲中, 雁門, 右北平, 遼西, 遼東) is held by no one.
+- **Units:** infantry, crossbowmen, chariots (cost 6, attack 3, defence 2, move 2; cavalry's penalty in mountains and marsh, but they cannot ride through an empty enemy space), cavalry, siege engines, troop boats, assault junks. Six stratagems until the reforms of step 4d replace them.
+- **Victory:** hold 4 of the 7 capitals; or, with the turn limit, the most walled cities at the end of round 20, then the larger income, then the earlier in turn order.
 
 ## Open questions
 
