@@ -602,21 +602,23 @@ function rollFor(c: Ctx, b: Battle, who: 'attacker' | 'defender', units: Unit[],
 /**
  * The number each unit needs to hit in this battle right now: its attack or defence value, with the
  * terrain, walls and river or pass bonus for defenders, the cavalry terrain penalty for attackers
- * (unless a cavalry commander leads them), and +1 for the units a general leads (generals.ts).
+ * (unless a cavalry commander leads them), the chariot terrain penalty on both sides, and +1 for the units a general leads (generals.ts).
  * Used for the dice and shown on the battle board.
  */
 export function hitNumbers(s: GameState, b: Pick<Battle, 'at' | 'attacker' | 'round' | 'kind'>, who: 'attacker' | 'defender', units: Unit[]): Map<number, { base: number; need: number; led: boolean }> {
   const cmd = command(s, b, who);
   const led = ledUnits(s, units, who, cmd.lead, cmd.traits.has('cavalry'));
   const cavalryPenalty = cmd.traits.has('cavalry') ? 0 : terrainSpec(b.at).cavalry ?? 0;
+  const chariotPenalty = terrainSpec(b.at).chariot ?? 0;
   const out = new Map<number, { base: number; need: number; led: boolean }>();
   const bonus = b.kind === 'land' && who === 'defender' ? defenseBonus(s, b) : 0;
   for (const u of units) {
     const tech = s.tech[u.owner] ?? [];
     const base = who === 'attacker' ? attackValue(u.type, tech) : defenseValue(u.type, tech);
     let need = base;
-    if (base > 0 && b.kind === 'land') need = who === 'defender' ? withBonus(base, isLand(u.type) ? bonus : 0)
-      : withBonus(base, hasTag(u.type, 'cavalry') ? cavalryPenalty : 0);
+    const rough = hasTag(u.type, 'chariot') ? chariotPenalty : 0;
+    if (base > 0 && b.kind === 'land') need = who === 'defender' ? withBonus(base, isLand(u.type) ? bonus + rough : 0)
+      : withBonus(base, (hasTag(u.type, 'cavalry') ? cavalryPenalty : 0) + rough);
     const isLed = base > 0 && led.has(u.id);
     out.set(u.id, { base, need: isLed ? withBonus(need, 1) : need, led: isLed });
   }

@@ -111,13 +111,13 @@ function led(vals: number[], types: UnitType[], n: number): number[] {
   return out;
 }
 /** the ground of a land battle, as the odds see it */
-export interface Field { defense: number; border: number; cavalry: number }
+export interface Field { defense: number; border: number; cavalry: number; chariot?: number }
 const OPEN: Field = { defense: 0, border: 0, cavalry: 0 };
 /**
  * The ground at `at` for an attack by these units: the terrain's bonus (and a walled city's, in eras
  * without siege rules: with them the walls count separately), the first-round bonus if every land
  * attacker crosses a river or pass (`from` gives where each comes from, null for a landing), and
- * the cavalry penalty unless a cavalry commander leads.
+ * the cavalry penalty unless a cavalry commander leads, and the chariot penalty (both sides' chariots).
  */
 export function fieldOf(at: string, att: Unit[], from: (u: Unit) => string | null): Field {
   if (!isTerritory(at)) return OPEN;
@@ -129,7 +129,7 @@ export function fieldOf(at: string, att: Unit[], from: (u: Unit) => string | nul
     return !x ? 0 : x.kind === 'pass' ? BORDER_DEFENSE.pass : x.ford ? 0 : BORDER_DEFENSE.river;
   }));
   const city = !wallStrength(at) && hasPoint(at, 'city') ? CITY_DEFENSE : 0;
-  return { defense: t.defense + city, border, cavalry: hasTrait(att, 'cavalry') ? 0 : t.cavalry ?? 0 };
+  return { defense: t.defense + city, border, cavalry: hasTrait(att, 'cavalry') ? 0 : t.cavalry ?? 0, chariot: t.chariot ?? 0 };
 }
 
 /**
@@ -152,8 +152,8 @@ function leads(s: GameState, at: string, attacker: Power, att: Unit[], def: Unit
  * `walls` is the points of wall left at a walled city: they soak up hits and lift defenders by one;
  * `leadA` and `leadD` are how many units each side's best general lifts by one (twice the leadership);
  * `bashA` is points of wall knocked down each round besides the siege engines' (siege experts);
- * `field` is the ground: the defenders' terrain bonus, their first-round river or pass bonus, and the
- * change to attacking cavalry
+ * `field` is the ground: the defenders' terrain bonus, their first-round river or pass bonus, the
+ * change to attacking cavalry and to chariots on either side
  */
 export function odds(att: UnitType[], def: UnitType[], ta: Tech[], td: Tech[], land: boolean, trials = 160, walls = 0, leadA = 0, leadD = 0, bashA = 0, field: Field = OPEN): { win: number; left: number; lost: number } {
   const aa = land && def.includes('aa');
@@ -169,10 +169,10 @@ export function odds(att: UnitType[], def: UnitType[], ta: Tech[], td: Tech[], l
     for (let r = 0; r < 80 && a.length && d.length; r++) {
       let ah = 0, dh = 0;
       if (w > 0) w -= bash * a.filter(t => hasTag(t, 'siege')).length + bashA;
-      for (const v of led(a.map(t => withBonus(attackValue(t, ta), land && hasTag(t, 'cavalry') ? field.cavalry : 0)), a, leadA)) if (rnd() * 6 < v) ah++;
+      for (const v of led(a.map(t => withBonus(attackValue(t, ta), !land ? 0 : (hasTag(t, 'cavalry') ? field.cavalry : 0) + (hasTag(t, 'chariot') ? field.chariot ?? 0 : 0))), a, leadA)) if (rnd() * 6 < v) ah++;
       if (w > 0) { const held = Math.min(ah, w); ah -= held; w -= held; }
       const up = (w > 0 ? 1 : 0) + (land ? field.defense + (r === 0 ? field.border : 0) : 0);
-      for (const v of led(d.map(t => withBonus(defenseValue(t, td), isLand(t) ? up : 0)), d, leadD)) if (rnd() * 6 < v) dh++;
+      for (const v of led(d.map(t => withBonus(defenseValue(t, td), isLand(t) ? up + (land && hasTag(t, 'chariot') ? field.chariot ?? 0 : 0) : 0)), d, leadD)) if (rnd() * 6 < v) dh++;
       d = d.slice(ah);
       a = removeHits(a, dh, land);
     }

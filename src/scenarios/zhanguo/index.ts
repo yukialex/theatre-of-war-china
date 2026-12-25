@@ -84,10 +84,18 @@ export const zhanguo: Scenario = {
     },
   },
   map: mapData,
+  // Chariots rule the plain and founder in rough ground, attacking or defending; cavalry suffer only in
+  // mountains and marsh.
+  terrain: {
+    plain: { cost: 0, defense: 0 },
+    hills: { cost: 1, defense: 1, chariot: -1 },
+    mountains: { cost: 2, defense: 2, cavalry: -1, chariot: -2 },
+    marsh: { cost: 1, defense: 0, cavalry: -1, chariot: -2 },
+  },
   units: {
     inf: { cost: 3, attack: 1, defense: 2, move: 1, domain: 'land', size: 1 },
     bow: { cost: 4, attack: 1, defense: 3, move: 1, domain: 'land', size: 1 },
-    chariot: { cost: 6, attack: 3, defense: 2, move: 2, domain: 'land', tags: ['cavalry'] },
+    chariot: { cost: 6, attack: 3, defense: 2, move: 2, domain: 'land', tags: ['chariot'] },
     arm: { cost: 5, attack: 3, defense: 1, move: 2, domain: 'land', tags: ['cavalry', 'blitz'] },
     siege: { cost: 4, attack: 1, defense: 1, move: 1, domain: 'land', tags: ['siege'] },
     tr: { cost: 6, attack: 0, defense: 1, move: 2, domain: 'sea' },

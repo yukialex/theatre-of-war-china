@@ -1,7 +1,7 @@
 // The 戰國 era: seven states each for itself, set-up, victory and chariots.
 import { describe, it, expect, afterAll } from 'vitest';
 import { createGame, nationalProduction } from '../src/engine/setup';
-import { apply } from '../src/engine/game';
+import { apply, hitNumbers } from '../src/engine/game';
 import { aiStep } from '../src/ai/ai';
 import { CAPITAL, SIDE, TURN_ORDER, useScenario } from '../src/engine/rules';
 import { MAP } from '../src/engine/board';
@@ -99,6 +99,27 @@ describe('chariots', () => {
     const c = add(s, 'chariot', 'liang', 'daliang'), a = add(s, 'arm', 'liang', 'daliang');
     expect(why(s, { t: 'move', units: [c.id], path: ['xingyang', 'xinzheng'] })).toMatch(/Only cavalry/);
     expect(why(s, { t: 'move', units: [a.id], path: ['xingyang', 'xinzheng'] })).toBe('');
+  });
+});
+
+describe('chariots in rough ground', () => {
+  const need = (s: GameState, at: string, who: 'attacker' | 'defender', u: Unit) =>
+    hitNumbers(s, { at, attacker: 'zhao', round: 2, kind: 'land' }, who, [u]).get(u.id)!.need;
+  it('fight one worse in hills and two worse in mountains and marsh, while cavalry suffer only there', () => {
+    const s = game(); s.units = [];
+    const ch = add(s, 'chariot', 'zhao', 'x'), cav = add(s, 'arm', 'zhao', 'x');
+    expect(need(s, 'daliang', 'attacker', ch)).toBe(3); // plain
+    expect(need(s, 'yiyang', 'attacker', ch)).toBe(2); // hills
+    expect(need(s, 'yiyang', 'attacker', cav)).toBe(3);
+    expect(need(s, 'shangdang', 'attacker', ch)).toBe(1); // mountains
+    expect(need(s, 'shangdang', 'attacker', cav)).toBe(2);
+    expect(need(s, 'jiangxia', 'attacker', ch)).toBe(1); // marsh
+  });
+  it('lose the hills bonus when defending there, where infantry gain it', () => {
+    const s = game(); s.units = [];
+    const ch = add(s, 'chariot', 'han', 'yiyang'), inf = add(s, 'inf', 'han', 'yiyang');
+    expect(need(s, 'yiyang', 'defender', ch)).toBe(2);
+    expect(need(s, 'yiyang', 'defender', inf)).toBe(3);
   });
 });
 

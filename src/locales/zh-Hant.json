@@ -343,6 +343,7 @@
   "rules.col.moveCost": "額外移動",
   "rules.col.defBonus": "守方加成",
   "rules.col.cavalry": "騎兵進攻",
+  "rules.col.chariot": "戰車作戰",
   "terrain.plain": "平原",
   "terrain.hills": "丘陵",
   "terrain.mountains": "山地",

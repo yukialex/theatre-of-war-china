@@ -180,7 +180,8 @@ The Han 州: 司隸, 豫, 兗, 徐, 青, 冀, 幽, 并, 涼, 雍, 益, 荊, 揚,
 4. **戰國七雄.** Seven factions, 合縱連橫 alliances, 變法 reforms, chariots.
    - **Done in step 4a:** 戰國 is playable as a second era (see "戰國" below): seven states each for itself, nine minor powers that can be won over by envoys, chariots as a unit of their own, victory by four of the seven capitals or, with the 20-round limit, by the most walled cities. The era picker is back in the new-game dialog. The map builder was split into shared code (`tools/mapkit.mjs`) and one table file per era; the 三國 map it builds is byte for byte the same as before.
    - **Balance after 4a:** in 20 computer-only games (20 rounds) 楚 won 13 and 秦 7; the other five states never won. A first version gave 楚 income 21 against 7–11 for the rest, and 楚 won 18 of 20; 楚's poorer southern 郡 now produce less (16), and 秦 one more (8). The computer has no idea of a balance of power yet, so nothing stops the leader; 合縱連橫 (step 4c) is the rule meant to do that.
-   - **Next:** 4b chariots that suffer in rough ground and cavalry that do not, 4c 合縱連橫 treaties, 4d 變法 reforms (such as 胡服騎射 for cavalry and 商鞅變法 for 秦), generals of the era, then the computer player and balance.
+   - **Done in step 4b:** chariots fight worse in rough ground, attacking or defending: −1 in hills, −2 in mountains and marsh (a new `chariot` column in the terrain table, `TerrainSpec.chariot`); cavalry lose only 1, attacking into mountains and marsh. The computer's odds count it. Balance moved further to 楚, whose plains suit chariots: 16 of 20 games, 秦 (hills and mountains) 4.
+   - **Next:** 4c 合縱連橫 treaties, 4d 變法 reforms (such as 胡服騎射 for cavalry and 商鞅變法 for 秦), generals of the era, then the computer player and balance.
 5. **明末清初.** Firearms, cannon, 八旗, a roaming rebel faction, historical events.
 6. **國共內戰.** Railways, supply, guerrillas, aircraft and tanks.
 7. English translation, Simplified Chinese, and later online play.
@@ -206,7 +207,7 @@ Provisional choices of step 4a, all open to change.
 - **Map** (`tools/build-map-zhanguo.mjs`): 69 spaces in the 九州 (雍, 梁, 冀, 并, 幽, 青, 兗, 徐, 豫, 荊, 揚; simplified), 3 seas (渤海, 黃海, 東海), no navigable river stretches yet. Ridges: 秦嶺, 大巴山, 太行山. Passes: 函谷關, 武關, 褒斜道, 石牛道, 扞關, 井陘, 滏口陘, 太行陘, 句注, 居庸關; 孟津 is a ford. No river is a barrier: 楚 holds both banks of the 長江. 魏 is the state with the id `liang` (it was also called 梁 after moving to 大梁), since `wei` is 曹魏 in 三國.
 - **Walled cities:** the seven capitals (咸陽, 大梁, 新鄭, 邯鄲, 臨淄, 郢, 薊) and 安邑, 晉陽, 即墨, 宛, 陳, 成周, 靈壽. 宜陽 was left out because, with 周 between it and 韓, it would start cut off.
 - **Minor powers:** 周 (雒邑), 宋, 魯, 衛, 中山, 蜀, 巴, 越, 義渠. Envoys as in 三國, with leanings: 衛 to 魏; 中山 to 齊 and against 趙; 巴 to 秦; 越 to 齊 and against 楚; 義渠 against 秦; 魯 against 齊. The steppe (雲中, 雁門, 右北平, 遼西, 遼東) is held by no one.
-- **Units:** infantry, crossbowmen, chariots (cost 6, attack 3, defence 2, move 2; cavalry's penalty in mountains and marsh, but they cannot ride through an empty enemy space), cavalry, siege engines, troop boats, assault junks. Six stratagems until the reforms of step 4d replace them.
+- **Units:** infantry, crossbowmen, chariots (cost 6, attack 3, defence 2, move 2; −1 fighting in hills and −2 in mountains and marsh, attacking or defending; they cannot ride through an empty enemy space), cavalry, siege engines, troop boats, assault junks. Six stratagems until the reforms of step 4d replace them.
 - **Victory:** hold 4 of the 7 capitals; or, with the turn limit, the most walled cities at the end of round 20, then the larger income, then the earlier in turn order.
 
 ## Open questions

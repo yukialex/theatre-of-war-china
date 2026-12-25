@@ -373,6 +373,7 @@
   "rules.col.moveCost": "Extra movement",
   "rules.col.defBonus": "Defender bonus",
   "rules.col.cavalry": "Cavalry attacking",
+  "rules.col.chariot": "Chariots fighting",
   "terrain.plain": "Plain",
   "terrain.hills": "Hills",
   "terrain.mountains": "Mountains",

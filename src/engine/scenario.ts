@@ -7,7 +7,8 @@ import type { MapData } from './board';
 export interface UnitSpec {
   cost: number; attack: number; defense: number; move: number; domain: 'land' | 'air' | 'sea';
   /**
-   * abilities: 'cavalry' (weaker attacking into rough terrain), 'blitz' (may move through an empty enemy space
+   * abilities: 'cavalry' (weaker attacking into rough terrain), 'chariot' (weaker fighting in rough terrain, see
+   * TerrainSpec.chariot), 'blitz' (may move through an empty enemy space
    * and take it on the way), 'general' (a named leader; see Scenario.generals)
    */
   tags?: string[];
@@ -27,8 +28,11 @@ export type Trait = 'cavalry' | 'naval' | 'siege' | 'defender' | 'strategist';
 /** a named general: leadership is how many of the army's units, times two, fight one better; at most one trait */
 export interface GeneralSpec { faction: Power; leadership: number; trait?: Trait }
 
-/** what a kind of terrain does: extra movement to enter it, bonus to defenders' dice, change to attacking cavalry */
-export interface TerrainSpec { cost: number; defense: number; cavalry?: number }
+/**
+ * what a kind of terrain does: extra movement to enter it, bonus to defenders' dice, change to attacking cavalry,
+ * and change to chariots fighting there, attacking or defending
+ */
+export interface TerrainSpec { cost: number; defense: number; cavalry?: number; chariot?: number }
 
 export interface Faction {
   id: Power;

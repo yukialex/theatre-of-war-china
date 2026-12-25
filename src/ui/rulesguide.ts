@@ -28,8 +28,9 @@ function techTable(): string {
 
 function terrainTable(): string {
   const th = (k: string) => `<th>${esc(t(k))}</th>`;
-  let h = `<table class="rt"><tr>${th('rules.col.terrain')}${th('rules.col.moveCost')}${th('rules.col.defBonus')}${th('rules.col.cavalry')}</tr>
-    ${Object.entries(TERRAIN).map(([k, v]) => `<tr><td><b>${esc(t('terrain.' + k))}</b></td><td>${signed(v.cost)}</td><td>${signed(v.defense)}</td><td>${signed(v.cavalry ?? 0)}</td></tr>`).join('')}</table>`;
+  const chariots = Object.values(TERRAIN).some(v => v.chariot);
+  let h = `<table class="rt"><tr>${th('rules.col.terrain')}${th('rules.col.moveCost')}${th('rules.col.defBonus')}${th('rules.col.cavalry')}${chariots ? th('rules.col.chariot') : ''}</tr>
+    ${Object.entries(TERRAIN).map(([k, v]) => `<tr><td><b>${esc(t('terrain.' + k))}</b></td><td>${signed(v.cost)}</td><td>${signed(v.defense)}</td><td>${signed(v.cavalry ?? 0)}</td>${chariots ? `<td>${signed(v.chariot ?? 0)}</td>` : ''}</tr>`).join('')}</table>`;
   const regions = MAP.regions ?? [];
   if (regions.length) h += `<table class="rt"><tr>${th('rules.col.region')}${th('rules.col.regionBonus')}</tr>
     ${regions.map(r => `<tr><td>${esc(t('region.' + r.id, { fallback: r.name }))}</td><td>+${r.bonus}</td></tr>`).join('')}</table>`;
