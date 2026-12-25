@@ -686,7 +686,8 @@ export function hitNumbers(s: GameState, b: Pick<Battle, 'at' | 'attacker' | 'ro
   const cmd = command(s, b, who);
   const led = ledUnits(s, units, who, cmd.lead, cmd.traits.has('cavalry'));
   const cavalryPenalty = cmd.traits.has('cavalry') ? 0 : terrainSpec(b.at).cavalry ?? 0;
-  const chariotPenalty = terrainSpec(b.at).chariot ?? 0;
+  // a cavalry commander drives his attacking chariots through rough ground too
+  const chariotPenalty = who === 'attacker' && cmd.traits.has('cavalry') ? 0 : terrainSpec(b.at).chariot ?? 0;
   const out = new Map<number, { base: number; need: number; led: boolean }>();
   const bonus = b.kind === 'land' && who === 'defender' ? defenseBonus(s, b) : 0;
   for (const u of units) {
@@ -710,7 +711,7 @@ export function hitNumbers(s: GameState, b: Pick<Battle, 'at' | 'attacker' | 'ro
 export function ledUnits(s: GameState, units: Unit[], who: 'attacker' | 'defender', lead = Math.max(0, ...units.map(leadership)), cavalryFirst = false): Set<number> {
   if (!lead) return new Set();
   const value = (u: Unit) => who === 'attacker' ? attackValue(u.type, s.tech[u.owner] ?? []) : defenseValue(u.type, s.tech[u.owner] ?? []);
-  const cav = (u: Unit) => cavalryFirst && hasTag(u.type, 'cavalry') ? 0 : 1;
+  const cav = (u: Unit) => cavalryFirst && (hasTag(u.type, 'cavalry') || hasTag(u.type, 'chariot')) ? 0 : 1;
   const led = units.filter(u => !hasTag(u.type, 'general') && value(u) > 0).sort((a, b) => cav(a) - cav(b) || value(a) - value(b)).slice(0, 2 * lead);
   return new Set(led.map(u => u.id));
 }

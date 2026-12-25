@@ -123,6 +123,37 @@ describe('chariots in rough ground', () => {
   });
 });
 
+describe('戰國 generals', () => {
+  it('stand on the board for every state, two or three each, with the great ones at 3', () => {
+    const s = game();
+    for (const p of STATES) {
+      const g = s.units.filter(u => u.type === 'gen' && u.owner === p);
+      expect(g.length, p).toBeGreaterThanOrEqual(2);
+      expect(g.length, p).toBeLessThanOrEqual(3);
+    }
+    const at3 = Object.entries(zhanguo.generals!).filter(([, g]) => g.leadership === 3).map(([k]) => k).sort();
+    expect(at3).toEqual(['baiqi', 'lianpo', 'sunbin', 'yueyi']);
+  });
+  it('a cavalry commander drives attacking chariots through rough ground, and leads them first', () => {
+    const s = game(); s.units = [];
+    const ch = add(s, 'chariot', 'zhao', 'shangdang');
+    const b = { at: 'shangdang', attacker: 'zhao', round: 2, kind: 'land' as const };
+    expect(hitNumbers(s, b, 'attacker', [ch]).get(ch.id)!.need).toBe(1);
+    const li = add(s, 'gen', 'zhao', 'shangdang'); li.name = 'limu';
+    const inf = add(s, 'inf', 'zhao', 'shangdang');
+    const n = hitNumbers(s, b, 'attacker', [ch, li, inf]);
+    expect(n.get(ch.id)!.base).toBe(3);
+    // 李牧 leads 4 units: the chariot first, then the infantry
+    expect(n.get(ch.id)!.need).toBe(4);
+    expect(n.get(ch.id)!.led).toBe(true);
+    // defending, without the general, the chariot loses the mountains' +2, where infantry gain it
+    s.units = s.units.filter(u => u !== li);
+    const d = hitNumbers(s, { ...b, attacker: 'qin' }, 'defender', [ch, inf]);
+    expect(d.get(ch.id)!.need).toBe(2);
+    expect(d.get(inf.id)!.need).toBe(4);
+  });
+});
+
 describe('the computer player in 戰國', () => {
   it('plays a full round for all seven states', () => {
     let s = game();

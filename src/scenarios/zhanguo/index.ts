@@ -37,22 +37,22 @@ const minor = (id: string, color: string, light: string, dark: string, setup: Re
 export const zhanguo: Scenario = {
   id: 'zhanguo',
   sides: STATES,
-  // Codes: i infantry, b crossbowmen, c chariots, a cavalry, e siege engines, t boat, m warship.
+  // Codes: i infantry, b crossbowmen, c chariots, a cavalry, e siege engines, t boat, m warship; @name a general.
   factions: [
     state('qi', 'linzi', '#2f8483', '#b4dfdd', '#124847', {
-      linzi: 'i3 b1 c1', jimo: 'i1', gaotang: 'i1', jibei: 'i1', ju: 'i1', donga: 'i1', xue: 'i1',
+      linzi: 'i3 b1 c1 @sunbin', jimo: 'i1 @tiandan', gaotang: 'i1 @tianji', jibei: 'i1', ju: 'i1', donga: 'i1', xue: 'i1',
     }),
     state('chu', 'ying', '#a8402f', '#ebb9ad', '#5c1d13', {
-      ying: 'i3 b1 c1', wan: 'i2', chen: 'i2', shouchun: 'i2', fangcheng: 'i1', shangcai: 'i1', yancheng: 'i1',
-      hanzhong: 'i1', jiangxia: 'i1', chao: 'i1', xiapi: 'i1', danyang: 'i1', lujiang: 'i1', shangyong: 'i1', changsha: 'i1',
+      ying: 'i3 b1 c1 @xiangyan', wan: 'i2 @zhaoyang', chen: 'i2', shouchun: 'i2', fangcheng: 'i1', shangcai: 'i1', yancheng: 'i1',
+      hanzhong: 'i1', jiangxia: 'i1', chao: 'i1', xiapi: 'i1', danyang: 'i1', lujiang: 'i1', shangyong: 'i1', changsha: 'i1 @zhuangqiao',
     }),
-    state('yan', 'ji', '#3f7d3a', '#bfe1b2', '#1d4a1a', { ji: 'i3 b1 c1', wuyang: 'i2', shanggu: 'i1 a1', yuyang: 'i1', hejian: 'i1' }),
-    state('han', 'xinzheng', '#b5793a', '#ecd2b0', '#5e3a12', { xinzheng: 'i3 b1', yiyang: 'i2 b1', pingyang: 'i1', shangdang: 'i1' }),
-    state('zhao', 'handan', '#7a4f99', '#d9c6e8', '#3e2257', { handan: 'i3 b1 c1', jinyang: 'i2 a1', julu: 'i1', xihe: 'i1', dai: 'i1 a1' }),
+    state('yan', 'ji', '#3f7d3a', '#bfe1b2', '#1d4a1a', { ji: 'i3 b1 c1 @yueyi', wuyang: 'i2 @juxin', shanggu: 'i1 a1 @qinkai', yuyang: 'i1', hejian: 'i1' }),
+    state('han', 'xinzheng', '#b5793a', '#ecd2b0', '#5e3a12', { xinzheng: 'i3 b1 @baoyuan', yiyang: 'i2 b1 @gongzhong', pingyang: 'i1', shangdang: 'i1' }),
+    state('zhao', 'handan', '#7a4f99', '#d9c6e8', '#3e2257', { handan: 'i3 b1 c1 @lianpo', jinyang: 'i2 a1 @zhaoshe', julu: 'i1', xihe: 'i1', dai: 'i1 a1 @limu' }),
     state('liang', 'daliang', '#3d5f91', '#b8c7df', '#1d3354', {
-      daliang: 'i3 b1 c1', hedong: 'i2 c1', henei: 'i2', hexi: 'i2', shangjun: 'i1', shan: 'i1',
+      daliang: 'i3 b1 c1 @gongsunyan', hedong: 'i2 c1 @mangmao', henei: 'i2', hexi: 'i2', shangjun: 'i1', shan: 'i1',
     }),
-    state('qin', 'neishi', '#3a3a3a', '#c9c9c9', '#111111', { neishi: 'i3 b1 c1 a1', yongcheng: 'i1', longxi: 'i1 a1', shang: 'i1' }, 'human'),
+    state('qin', 'neishi', '#3a3a3a', '#c9c9c9', '#111111', { neishi: 'i3 b1 c1 a1 @baiqi', yongcheng: 'i1', longxi: 'i1 a1', shang: 'i1 @simacuo' }, 'human'),
   ],
   minors: [
     minor('zhou', '#a8933a', '#e8dca6', '#5a4c12', { luoyi: 'i2 b1' }),
@@ -85,6 +85,21 @@ export const zhanguo: Scenario = {
   },
   // 合縱連橫: leagues of up to three states, kept at least three rounds or left at half the treasury
   treaties: { term: 3, maxMembers: 3 },
+  // Generals of the age, not all in the field in 334 BC: the board's war runs over decades.
+  // traits: 騎 cavalry, 攻 siege, 守 defender, 謀 strategist
+  generals: {
+    sunbin: { faction: 'qi', leadership: 3, trait: 'strategist' }, tianji: { faction: 'qi', leadership: 2, trait: 'cavalry' },
+    tiandan: { faction: 'qi', leadership: 2, trait: 'defender' },
+    xiangyan: { faction: 'chu', leadership: 2, trait: 'defender' }, zhaoyang: { faction: 'chu', leadership: 2, trait: 'siege' },
+    zhuangqiao: { faction: 'chu', leadership: 1, trait: 'cavalry' },
+    yueyi: { faction: 'yan', leadership: 3, trait: 'strategist' }, qinkai: { faction: 'yan', leadership: 2, trait: 'cavalry' },
+    juxin: { faction: 'yan', leadership: 1 },
+    baoyuan: { faction: 'han', leadership: 2, trait: 'defender' }, gongzhong: { faction: 'han', leadership: 1, trait: 'strategist' },
+    lianpo: { faction: 'zhao', leadership: 3, trait: 'defender' }, limu: { faction: 'zhao', leadership: 2, trait: 'cavalry' },
+    zhaoshe: { faction: 'zhao', leadership: 2, trait: 'strategist' },
+    gongsunyan: { faction: 'liang', leadership: 2, trait: 'strategist' }, mangmao: { faction: 'liang', leadership: 2, trait: 'siege' },
+    baiqi: { faction: 'qin', leadership: 3, trait: 'strategist' }, simacuo: { faction: 'qin', leadership: 2, trait: 'siege' },
+  },
   map: mapData,
   // Chariots rule the plain and founder in rough ground, attacking or defending; cavalry suffer only in
   // mountains and marsh.
@@ -100,11 +115,12 @@ export const zhanguo: Scenario = {
     chariot: { cost: 6, attack: 3, defense: 2, move: 2, domain: 'land', tags: ['chariot'] },
     arm: { cost: 5, attack: 3, defense: 1, move: 2, domain: 'land', tags: ['cavalry', 'blitz'] },
     siege: { cost: 4, attack: 1, defense: 1, move: 1, domain: 'land', tags: ['siege'] },
+    gen: { cost: 0, attack: 2, defense: 2, move: 2, domain: 'land', size: 1, tags: ['general'], buyable: false },
     tr: { cost: 6, attack: 0, defense: 1, move: 2, domain: 'sea' },
     mc: { cost: 8, attack: 2, defense: 2, move: 2, domain: 'sea' },
   },
   codes: { i: 'inf', b: 'bow', c: 'chariot', a: 'arm', e: 'siege', t: 'tr', m: 'mc' },
-  lossOrder: ['tr', 'inf', 'siege', 'bow', 'arm', 'mc', 'chariot'],
+  lossOrder: ['tr', 'inf', 'siege', 'bow', 'arm', 'mc', 'chariot', 'gen'],
   // no stratagem dice: the states buy reforms (變法) instead
   techTable: [],
   reforms: {
@@ -152,5 +168,5 @@ export const zhanguo: Scenario = {
   },
   pieces: PIECES,
   locales: { en: { ...en, ...places.en }, 'zh-Hant': { ...zhHant, ...places['zh-Hant'] } },
-  ruleSections: ['goal', 'turn', 'treaties', 'units', 'terrain', 'siege', 'minors', 'reforms', 'controls'],
+  ruleSections: ['goal', 'turn', 'treaties', 'units', 'generals', 'terrain', 'siege', 'minors', 'reforms', 'controls'],
 };

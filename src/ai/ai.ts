@@ -184,7 +184,7 @@ function led(vals: number[], types: UnitType[], n: number): number[] {
   return out;
 }
 /** the ground of a land battle, as the odds see it */
-export interface Field { defense: number; border: number; cavalry: number; chariot?: number }
+export interface Field { defense: number; border: number; cavalry: number; chariot?: number; chariotAtt?: number }
 const OPEN: Field = { defense: 0, border: 0, cavalry: 0 };
 /**
  * The ground at `at` for an attack by these units: the terrain's bonus (and a walled city's, in eras
@@ -202,7 +202,7 @@ export function fieldOf(at: string, att: Unit[], from: (u: Unit) => string | nul
     return !x ? 0 : x.kind === 'pass' ? BORDER_DEFENSE.pass : x.ford ? 0 : BORDER_DEFENSE.river;
   }));
   const city = !wallStrength(at) && hasPoint(at, 'city') ? CITY_DEFENSE : 0;
-  return { defense: t.defense + city, border, cavalry: hasTrait(att, 'cavalry') ? 0 : t.cavalry ?? 0, chariot: t.chariot ?? 0 };
+  return { defense: t.defense + city, border, cavalry: hasTrait(att, 'cavalry') ? 0 : t.cavalry ?? 0, chariot: t.chariot ?? 0, chariotAtt: hasTrait(att, 'cavalry') ? 0 : t.chariot ?? 0 };
 }
 
 /**
@@ -242,7 +242,7 @@ export function odds(att: UnitType[], def: UnitType[], ta: Tech[], td: Tech[], l
     for (let r = 0; r < 80 && a.length && d.length; r++) {
       let ah = 0, dh = 0;
       if (w > 0) w -= bash * a.filter(t => hasTag(t, 'siege')).length + bashA;
-      for (const v of led(a.map(t => withBonus(attackValue(t, ta), !land ? 0 : (hasTag(t, 'cavalry') ? field.cavalry : 0) + (hasTag(t, 'chariot') ? field.chariot ?? 0 : 0))), a, leadA)) if (rnd() * 6 < v) ah++;
+      for (const v of led(a.map(t => withBonus(attackValue(t, ta), !land ? 0 : (hasTag(t, 'cavalry') ? field.cavalry : 0) + (hasTag(t, 'chariot') ? field.chariotAtt ?? field.chariot ?? 0 : 0))), a, leadA)) if (rnd() * 6 < v) ah++;
       if (w > 0) { const held = Math.min(ah, w); ah -= held; w -= held; }
       const up = (w > 0 ? 1 : 0) + (land ? field.defense + (r === 0 ? field.border : 0) : 0);
       for (const v of led(d.map(t => withBonus(defenseValue(t, td), isLand(t) ? up + (land && hasTag(t, 'chariot') ? field.chariot ?? 0 : 0) : 0)), d, leadD)) if (rnd() * 6 < v) dh++;
@@ -768,7 +768,7 @@ class Ctx {
     let v = troops.reduce((a, u) => a + attackValue(u.type, w.tech[p]) + defenseValue(u.type, w.tech[p]), 0) * (front ? 2 : 1);
     v -= 8 * here.filter(u => isGeneral(u) && u.id !== g.id).length;
     switch (traitOf(g)) {
-      case 'cavalry': v += 3 * troops.filter(u => hasTag(u.type, 'cavalry')).length; break;
+      case 'cavalry': v += 3 * troops.filter(u => hasTag(u.type, 'cavalry') || hasTag(u.type, 'chariot')).length; break;
       case 'defender': if (wallStrength(x)) v += 20 * this.danger(x); break;
       case 'naval': for (const z of coastOf(x)) {
         v += 4 * w.units.filter(u => u.at === z && u.owner === p && isSea(u.type) && u.type !== 'tr').length;
