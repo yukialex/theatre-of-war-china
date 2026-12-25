@@ -78,6 +78,8 @@ export interface Scenario {
   blockades?: Record<string, string>;
   /** winning minor powers over with envoys (see src/engine/diplomacy.ts) */
   diplomacy?: DiplomacySpec;
+  /** reforms a state may buy, one a turn, in place of stratagem dice (see src/engine/reforms.ts); tech ids */
+  reforms?: Record<Tech, ReformSpec>;
   /** treaties the great states may make and leave during the game (see src/engine/treaties.ts) */
   treaties?: TreatySpec;
   /** alliances that a member may break at the start of its turn (see breakAlliance in game.ts) */
@@ -107,6 +109,16 @@ export interface DiplomacySpec {
   need: number;
   /** per minor power: the favour that wins it over, and its leanings (a faction's own number to roll; 0: refuses it) */
   minors: Record<Power, { favour: number; need?: Record<Power, number> }>;
+}
+
+export interface ReformSpec {
+  /** gold it costs; half (rounded up) for the states in cheapFor */
+  cost: number;
+  cheapFor?: Power[];
+  /** income it adds each turn */
+  income?: number;
+  /** how much it lifts the state's envoy number */
+  envoy?: number;
 }
 
 export interface TreatySpec {

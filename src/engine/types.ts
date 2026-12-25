@@ -75,6 +75,8 @@ export interface GameState {
   leagueSince?: Record<Power, number>;
   /** the state to move has offered a treaty this turn */
   offerDone?: boolean;
+  /** the state to move has made a reform this turn */
+  reformDone?: boolean;
   /** wall damage by walled city (eras with siege rules); missing means intact */
   walls?: Record<string, number>;
   rng: number;
@@ -122,6 +124,7 @@ export type Command =
   | { t: 'offerTreaty'; to: Power }
   | { t: 'answerTreaty'; from: Power; accept: boolean }
   | { t: 'leaveLeague' }
+  | { t: 'reform'; id: Tech }
   | { t: 'endPhase' };
 
 export interface GameEvent {

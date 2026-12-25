@@ -13,6 +13,7 @@ import { command, hasTrait } from './generals';
 import { blockade, holdsRiver } from './blockade';
 import { REFUSED, envoyNeed, envoyPhase, envoyTargets, favourNeeded, favourOf } from './diplomacy';
 import { leagueOf, leaveCost, offersTo, treatyPhase, treatyTargets } from './treaties';
+import { reformCost, reformPhase, reformsOpen } from './reforms';
 
 // ---------- small helpers ----------
 export const currentPower = (s: GameState): Power => TURN_ORDER[s.turn];
@@ -103,6 +104,7 @@ function run(c: Ctx, cmd: Command) {
     case 'offerTreaty': return offerTreaty(c, p, cmd.to);
     case 'answerTreaty': return answerTreaty(c, p, cmd.from, cmd.accept);
     case 'leaveLeague': return leaveLeague(c, p);
+    case 'reform': return reform(c, p, cmd.id);
     case 'endPhase': return endPhase(c, p);
   }
 }
@@ -218,7 +220,7 @@ function envoy(c: Ctx, p: Power, minor: Power, dice: number) {
   if (price > s.ipc[p]) fail('envoyCost', { n: dice, cost: $(price), have: $(s.ipc[p]) });
   s.ipc[p] -= price;
   s.envoyDone = true;
-  const need = envoyNeed(minor, p);
+  const need = envoyNeed(minor, p, s.tech[p]);
   const dr: DiceRoll = { who: 'attacker', label: m('dice.envoy'), dice: [] };
   let won = 0;
   for (let k = 0; k < dice; k++) { const v = roll(s), hit = v <= need; dr.dice.push({ unit: 0, type: 'inf', value: v, need, hit }); if (hit) won++; }
@@ -247,8 +249,22 @@ function offend(c: Ctx, p: Power, b: Battle) {
 }
 
 // ---------- phase 1: weapons development and purchase ----------
+function reform(c: Ctx, p: Power, id: string) {
+  const s = c.s;
+  if (!SCN.reforms) fail('noReforms');
+  if (!reformPhase(s)) fail(s.reformDone ? 'reformDone' : 'reformWhen');
+  if (!reformsOpen(s, p).includes(id)) fail('reformWhich', { tech: techMsg(id) });
+  const price = reformCost(id, p);
+  if (price > s.ipc[p]) fail('reformCost', { tech: techMsg(id), cost: $(price), have: $(s.ipc[p]) });
+  s.ipc[p] -= price;
+  s.reformDone = true;
+  s.tech[p] = [...s.tech[p], id];
+  log(c, 'reform', { who: P(p), tech: techMsg(id), cost: $(price) }, 'tech');
+}
+
 function research(c: Ctx, p: Power, dice: number) {
   const s = c.s;
+  if (!TECH_TABLE.length) fail('noResearch');
   if (s.phase !== 'research') fail('researchPhase');
   if (s.researchDone) fail('researchDone');
   if (!Number.isInteger(dice) || dice < 1) fail('researchNone');
@@ -1072,7 +1088,7 @@ function endTurn(c: Ctx, p: Power) {
 export function beginTurn(c: { s: GameState; ev: GameEvent[] }) {
   const s = c.s, p = currentPower(s);
   s.turnStartOwner = { ...s.owner };
-  s.capturedThisTurn = []; s.rocketUsed = false; s.researchDone = false; s.envoyDone = false; s.offerDone = false; s.purchases = {}; s.placedAt = {}; s.battles = [];
+  s.capturedThisTurn = []; s.rocketUsed = false; s.researchDone = false; s.envoyDone = false; s.offerDone = false; s.reformDone = false; s.purchases = {}; s.placedAt = {}; s.battles = [];
   for (const u of s.units) { u.moved = 0; u.phaseMoved = undefined; u.cargoDone = undefined; u.done = undefined; u.from = undefined; u.amphibious = undefined; u.sbr = undefined; }
   s.phase = 'research';
   // the owner mends its walls (the minor powers at the start of each round)

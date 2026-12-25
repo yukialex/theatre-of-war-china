@@ -5,7 +5,9 @@ import { MAP } from '../engine/board';
 import type { UnitType } from '../engine/types';
 import { pieceIcon } from './pieces';
 import { t } from '../i18n/i18n';
-import { uname, techName } from './names';
+import { uname, techName, fname } from './names';
+import { reformCost } from '../engine/reforms';
+import { listText } from '../i18n/i18n';
 
 const esc = (s: string) => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]!));
 
@@ -26,6 +28,12 @@ function techTable(): string {
   return `<table class="rt">${TECH_TABLE.map((x, i) => `<tr><td>${i + 1}</td><td><b>${esc(techName(x))}</b></td><td>${esc(t('tech.' + x + '.text'))}</td></tr>`).join('')}</table>`;
 }
 
+function reformTable(): string {
+  const money = (n: number) => t('money', { n });
+  return `<table class="rt">${Object.entries(SCN.reforms ?? {}).map(([id, r]) => `<tr><td><b>${esc(techName(id))}</b></td><td>${esc(money(r.cost))}</td><td>${esc(t('tech.' + id + '.text'))}</td>
+    <td class="mut">${r.cheapFor?.length ? esc(t('rules.col.halfPrice', { list: listText(r.cheapFor.map(fname)) })) + ' · ' + esc(money(reformCost(id, r.cheapFor[0]))) : ''}</td></tr>`).join('')}</table>`;
+}
+
 function terrainTable(): string {
   const th = (k: string) => `<th>${esc(t(k))}</th>`;
   const chariots = Object.values(TERRAIN).some(v => v.chariot);
@@ -42,6 +50,7 @@ function sectionHtml(id: string): string {
   let h = t(`rules.${id}.body`, params());
   if (id === 'units') h += unitTable();
   if (id === 'tech') h += techTable();
+  if (id === 'reforms') h += reformTable();
   if (id === 'terrain') h += terrainTable();
   return h;
 }

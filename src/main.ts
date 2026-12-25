@@ -2,7 +2,7 @@ import './ui/style.css';
 import type { Buyable, Command, DiceRoll, GameEvent, GameState, Options, Power, Unit, UnitType } from './engine/types';
 import { createGame, nationalProduction } from './engine/setup';
 import { apply, currentPower, describeDecision, enemiesAt, friendlyTerritory, individualScores, pickLosses, allianceOf, breakCost, canBreakAlliance } from './engine/game';
-import { CAPITAL, SCN, SIDE, TURN_ORDER, UNITS, cost, moveValue, isAir, isLand, isSea, RESEARCH_DIE_COST, useScenario, useSides, leadership } from './engine/rules';
+import { CAPITAL, SCN, SIDE, TURN_ORDER, UNITS, cost, moveValue, isAir, isLand, isSea, RESEARCH_DIE_COST, TECH_TABLE, useScenario, useSides, leadership } from './engine/rules';
 import { MAP, TERRITORY, ZONE, allNeighbors, canalNeighbors, coastOf, isTerritory, isZone, landNeighbors, seaNeighbors, regionMsg } from './engine/board';
 import { SCENARIOS, SCENARIO_LIST } from './scenarios';
 import { MapView } from './ui/mapview';
@@ -20,6 +20,7 @@ import { wallStrength, wallsLeft, isCutOff } from './engine/siege';
 import { traitOf } from './engine/generals';
 import { REFUSED, envoyNeed, envoyPhase, envoyTargets, favourNeeded, favourOf } from './engine/diplomacy';
 import { leagueOf, leaveCost, offersTo, treatyPhase, treatyTargets } from './engine/treaties';
+import { reformCost, reformPhase, reformsOpen } from './engine/reforms';
 import { isWarship } from './engine/blockade';
 
 // ---------- language ----------
@@ -390,8 +391,22 @@ function envoyHtml(p: Power): string {
   let h = `<div class="alliance"><h3>${esc(t('ui.envoy.title'))}</h3><p class="mut">${esc(t('ui.envoy.help', { cost: money(d.dieCost) }))}</p>`;
   if (!envoyPhase(G)) return h + `<p class="mut">${esc(t(G.envoyDone ? 'ui.envoy.sent' : 'err.envoyWhen'))}</p></div>`;
   h += `<div class="row"><span>${esc(t('ui.envoy.dice'))}</span>${stepper('edice', 'x', ui.envoyDice, t('ui.envoy.dice'))}</div>`;
-  for (const o of targets) h += `<div class="row"><span>${esc(t('ui.envoy.row', { minor: fname(o), favour: favourOf(G, o, p), of: favourNeeded(o), need: envoyNeed(o, p) }))}</span>
+  for (const o of targets) h += `<div class="row"><span>${esc(t('ui.envoy.row', { minor: fname(o), favour: favourOf(G, o, p), of: favourNeeded(o), need: envoyNeed(o, p, G.tech[p]) }))}</span>
     <button data-a="envoy" data-k="${o}" ${ui.envoyDice * d.dieCost > G.ipc[p] ? 'disabled' : ''}>${esc(t('ui.envoy.send', { cost: money(ui.envoyDice * d.dieCost) }))}</button></div>`;
+  return h + '</div>';
+}
+/** reforms (變法) the state may make at the start of its turn */
+function reformHtml(p: Power): string {
+  if (!SCN.reforms || isAi(p)) return '';
+  const open = reformsOpen(G, p);
+  if (!open.length) return '';
+  let h = `<div class="alliance"><h3>${esc(t('ui.reform.title'))}</h3><p class="mut">${esc(t('ui.reform.help'))}</p>`;
+  if (G.reformDone) return h + `<p class="mut">${esc(t('ui.reform.done'))}</p></div>`;
+  if (!reformPhase(G)) return h + '</div>';
+  for (const id of open) {
+    const price = reformCost(id, p);
+    h += `<div class="row"><span><b>${esc(techName(id))}</b> <span class="mut">${esc(t('tech.' + id + '.text'))}</span></span><button data-a="reform" data-k="${id}" ${price > G.ipc[p] ? 'disabled' : ''}>${esc(t('ui.reform.make', { cost: money(price) }))}</button></div>`;
+  }
   return h + '</div>';
 }
 /** treaties with other great states (合縱連橫): offers to answer, the league to leave, or one to offer */
@@ -441,7 +456,8 @@ function renderPanel(p: Power) {
     h = `<h2>${esc(t('ui.buy.title'))}</h2>`;
     if (capLost) h += `<p>${esc(t('ui.buy.capitalLost'))}</p>`;
     else {
-      if (G.phase === 'research' && !G.researchDone) h += `<div class="row"><span>${esc(t('ui.buy.researchDice'))} <span class="mut">${esc(t('ui.buy.researchNote', { cost: RESEARCH_DIE_COST }))}</span></span>${stepper('rdice', 'x', ui.researchDice, t('ui.buy.researchDice'))}</div>
+      h += reformHtml(p);
+      if (G.phase === 'research' && !G.researchDone && TECH_TABLE.length) h += `<div class="row"><span>${esc(t('ui.buy.researchDice'))} <span class="mut">${esc(t('ui.buy.researchNote', { cost: RESEARCH_DIE_COST }))}</span></span>${stepper('rdice', 'x', ui.researchDice, t('ui.buy.researchDice'))}</div>
         <div class="btns"><button data-a="research">${esc(t('ui.buy.roll', { n: ui.researchDice, cost: money(ui.researchDice * RESEARCH_DIE_COST) }))}</button></div>`;
       if (G.tech[p].length) h += `<p class="mut">${esc(t('ui.weapons', { list: listText(G.tech[p].map(techName)) }))}</p>`;
       h += trayHtml;
@@ -556,6 +572,7 @@ $('panel').addEventListener('click', e => {
     case 'edice': ui.envoyDice = Math.max(1, Math.min(Math.floor(G.ipc[p] / (SCN.diplomacy?.dieCost ?? 1)) || 1, ui.envoyDice + d)); render(); break;
     case 'envoy': exec({ t: 'envoy', minor: k, dice: ui.envoyDice }); break;
     case 'offer': exec({ t: 'offerTreaty', to: k }); break;
+    case 'reform': exec({ t: 'reform', id: k }); break;
     case 'tans': { const [from, yes] = k.split('|'); exec({ t: 'answerTreaty', from, accept: yes === '1' }); break; }
     case 'leaveLeague': if (confirm(t('ui.treaty.confirm', { cost: money(leaveCost(G, p)) }))) exec({ t: 'leaveLeague' }); break;
     case 'buy': exec({ t: 'buy', type: k as Buyable, count: d }); break;

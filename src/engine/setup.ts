@@ -1,16 +1,17 @@
-import type { GameState, Options, Power, Unit } from './types';
+import type { GameState, Options, Power, Tech, Unit } from './types';
 import { MAP } from './board';
 import { SCN, TURN_ORDER, useScenario, useSides } from './rules';
 import { DEFAULT_SCENARIO } from '../scenarios';
 import { isCutOff } from './siege';
+import { reformIncome } from './reforms';
 
 /** the active scenario's optional rules, each at its default */
 export function defaultOptions(): Options {
   return Object.fromEntries(SCN.optionalRules.map(r => [r.id, r.default]));
 }
 
-export function nationalProduction(state: Pick<GameState, 'owner'>, p: Power): number {
-  let s = 0;
+export function nationalProduction(state: Pick<GameState, 'owner'> & { tech?: Record<Power, Tech[]> }, p: Power): number {
+  let s = reformIncome(state.tech?.[p]);
   for (const t of MAP.territories) if (state.owner[t.id] === p && !isCutOff(state, t.id)) s += t.ipc;
   for (const r of MAP.regions ?? []) if (r.bonus && r.spaces.every(t => state.owner[t] === p)) s += r.bonus;
   return s;

@@ -63,7 +63,7 @@ test('balance report', () => {
     // walled cities each side holds at the end
     const cities: Record<string, number> = {};
     for (const t in TERRITORY) { const o = s.owner[t]; if (o && wallStrength(t) && (s.sides?.[o] ?? SIDE[o])) cities[s.sides?.[o] ?? SIDE[o]] = (cities[s.sides?.[o] ?? SIDE[o]] ?? 0) + 1; }
-    console.log(`GAME ${g}: ${s.winner ? s.winner.side + ' in round ' + s.round : 'no winner'}; cities at the end: ${JSON.stringify(cities)}; ${side} share of production by round: ${share.join(' ')}; ${process.env.CITIES ? 'city owners: ' + Object.keys(TERRITORY).filter(t => wallStrength(t)).map(t => t + '=' + s.owner[t]).join(' ') + '; ' : ''}capitals lost: ${Object.entries(fell).map(([c, r]) => c + '@' + r).join(' ') || '-'}${joins(s)}`);
+    console.log(`GAME ${g}: ${s.winner ? s.winner.side + ' in round ' + s.round : 'no winner'}; cities at the end: ${JSON.stringify(cities)}; ${side} share of production by round: ${share.join(' ')}; ${process.env.CITIES ? 'city owners: ' + Object.keys(TERRITORY).filter(t => wallStrength(t)).map(t => t + '=' + s.owner[t]).join(' ') + '; ' : ''}${process.env.REFORMS ? 'tech at the end: ' + TURN_ORDER.map(q => q + '=' + (s.tech[q] ?? []).join('+')).join(' ') + '; ' : ''}capitals lost: ${Object.entries(fell).map(([c, r]) => c + '@' + r).join(' ') || '-'}${joins(s)}`);
   }
   const avg = (k: number) => Math.round(axisShare.filter(a => a[k] !== undefined).reduce((a, x) => a + x[k], 0) / Math.max(1, axisShare.filter(a => a[k] !== undefined).length));
   console.log('SUMMARY wins', JSON.stringify(wins));

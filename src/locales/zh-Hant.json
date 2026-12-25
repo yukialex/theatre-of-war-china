@@ -344,6 +344,7 @@
   "rules.col.defBonus": "守方加成",
   "rules.col.cavalry": "騎兵進攻",
   "rules.col.chariot": "戰車作戰",
+  "rules.col.halfPrice": "半價：{list}",
   "terrain.plain": "平原",
   "terrain.hills": "丘陵",
   "terrain.mountains": "山地",
@@ -438,5 +439,16 @@
   "ui.treaty.confirm": "確定退出盟約？代價：{cost}。你在盟國領地中的軍隊本回合向他們進攻，他們在你領地中的軍隊撤出。",
   "ui.treaty.offerTo": "向{who}提議結盟",
   "ui.treaty.offered": "本回合已提議結盟。",
-  "ui.treaty.waiting": "等待答覆：{list}。"
+  "ui.treaty.waiting": "等待答覆：{list}。",
+  "err.noReforms": "這個時代沒有變法。",
+  "err.noResearch": "這個時代不研究謀略。",
+  "err.reformDone": "本回合已經推行過變法。",
+  "err.reformWhen": "變法要在回合開始、購買部隊之前推行。",
+  "err.reformWhich": "{tech}已經推行過了。",
+  "err.reformCost": "{tech}要 {cost}，你只有 {have}。",
+  "log.reform": "{who}推行{tech}，花費 {cost}。",
+  "ui.reform.title": "變法",
+  "ui.reform.help": "每回合可在徵兵之前推行一項變法，效果永久有效。",
+  "ui.reform.make": "推行（{cost}）",
+  "ui.reform.done": "本回合已推行變法。"
 }

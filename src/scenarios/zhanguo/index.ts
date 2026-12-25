@@ -105,13 +105,25 @@ export const zhanguo: Scenario = {
   },
   codes: { i: 'inf', b: 'bow', c: 'chariot', a: 'arm', e: 'siege', t: 'tr', m: 'mc' },
   lossOrder: ['tr', 'inf', 'siege', 'bow', 'arm', 'mc', 'chariot'],
-  // stratagems, until the reforms (變法) of a later step replace them
-  techTable: ['qiangnu', 'yunti', 'qishe', 'tiebing', 'chengshou', 'junliang'],
-  techEffects: {
-    qiangnu: { unit: 'bow', attack: 1 }, yunti: { unit: 'siege', attack: 1 }, qishe: { unit: 'arm', attack: 1 },
-    tiebing: { unit: 'inf', attack: 1 }, chengshou: { unit: 'inf', defense: 1 }, junliang: { unit: 'chariot', move: 1 },
+  // no stratagem dice: the states buy reforms (變法) instead
+  techTable: [],
+  reforms: {
+    likui: { cost: 20, income: 3 }, // 李悝: 盡地力之教, in 魏 about 400 BC
+    qingzhong: { cost: 16, income: 2, cheapFor: ['qi'] }, // 輕重之術 of the 管子, 齊's way with markets
+    shangyang: { cost: 20, cheapFor: ['qin'] }, // 商鞅: 軍功爵, in 秦 from 356 BC
+    wuzu: { cost: 20, cheapFor: ['chu', 'liang'] }, // 吳起's picked foot, in 魏 and then in 楚
+    jingnu: { cost: 16, cheapFor: ['han'] }, // 天下之強弓勁弩皆從韓出
+    hufu: { cost: 20, cheapFor: ['zhao'] }, // 胡服騎射, 趙武靈王 in 307 BC
+    gongshu: { cost: 16 }, // 公輸般's scaling ladders and engines
+    zhaoxian: { cost: 16, envoy: 1, cheapFor: ['yan'] }, // 燕昭王's 黃金臺, calling the able from every state
   },
-  siege: { walls: 2, engineTech: 'yunti' },
+  techEffects: {
+    shangyang: { unit: 'inf', attack: 1 }, wuzu: { unit: 'inf', defense: 1 }, jingnu: { unit: 'bow', attack: 1 },
+    hufu: { unit: 'arm', attack: 1, defense: 1 }, gongshu: { unit: 'siege', attack: 1 },
+  },
+  // the reforms already made by 334 BC
+  startTech: () => ({ liang: ['likui'], qin: ['shangyang'], han: ['jingnu'] }),
+  siege: { walls: 2, engineTech: 'gongshu' },
   icCost: 15,
   researchDieCost: 5,
   neutralPenalty: 0,
@@ -140,5 +152,5 @@ export const zhanguo: Scenario = {
   },
   pieces: PIECES,
   locales: { en: { ...en, ...places.en }, 'zh-Hant': { ...zhHant, ...places['zh-Hant'] } },
-  ruleSections: ['goal', 'turn', 'treaties', 'units', 'terrain', 'siege', 'minors', 'tech', 'controls'],
+  ruleSections: ['goal', 'turn', 'treaties', 'units', 'terrain', 'siege', 'minors', 'reforms', 'controls'],
 };

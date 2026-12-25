@@ -9,6 +9,7 @@ import { nationalProduction } from '../engine/setup';
 import { blockade, crossingsOf, holdsRiver, isWarship } from '../engine/blockade';
 import { envoyNeed, envoyPhase, envoyTargets, favourNeeded, favourOf } from '../engine/diplomacy';
 import { leagueOf, leaveCost, offersTo, standing, treatyPhase, treatyTargets } from '../engine/treaties';
+import { reformCost, reformPhase, reformsOpen } from '../engine/reforms';
 import { TERRITORY, ZONE, allNeighbors, borderBetween, canalNeighbors, coastOf, hasPoint, isTerritory, isZone, landNeighbors, seaNeighbors } from '../engine/board';
 
 const enemySide = (a: Power, b: Power) => SIDE[a] !== SIDE[b];
@@ -34,6 +35,8 @@ export function aiPlan(s: GameState): Command[] {
     case 'research': {
       const tr = treatyPlan(s);
       if (tr) return [tr];
+      const rf = reformPlan(s);
+      if (rf) return [rf];
       const e = envoyPlan(s);
       return e ? [e, { t: 'endPhase' }] : [{ t: 'endPhase' }];
     }
@@ -44,6 +47,27 @@ export function aiPlan(s: GameState): Command[] {
     case 'place': return ctx.finish(ctx.placement());
     default: return [];
   }
+}
+
+/**
+ * A reform, if one is worth it: income counts eight turns of it; a unit's better values count twice for each
+ * such unit the state has; better envoys four for each minor power it can court. It buys the best value for
+ * its price, if that is worth most of the price and leaves most of the treasury for troops.
+ */
+export function reformPlan(s: GameState): Command | null {
+  if (!SCN.reforms || !reformPhase(s)) return null;
+  const p = currentPower(s);
+  if (!standing(s, p)) return null;
+  let best: { id: string; v: number } | null = null;
+  for (const id of reformsOpen(s, p)) {
+    const r = SCN.reforms[id], price = reformCost(id, p);
+    if (price > s.ipc[p] * 0.6) continue;
+    const e = SCN.techEffects?.[id];
+    let value = 8 * (r.income ?? 0) + 4 * (r.envoy ?? 0) * envoyTargets(s, p).length;
+    if (e) value += 2 * ((e.attack ?? 0) + (e.defense ?? 0) + (e.move ?? 0)) * s.units.filter(u => u.owner === p && u.type === e.unit).length;
+    if (value >= 0.8 * price && (!best || value / price > best.v)) best = { id, v: value / price };
+  }
+  return best ? { t: 'reform', id: best.id } : null;
 }
 
 /** a great state's weight in the balance of power: its income and three for each walled city it holds */
@@ -108,7 +132,7 @@ function bestSuitor(s: GameState, p: Power): { minor: Power; dice: number; score
   if (!d) return null;
   let best: { minor: Power; dice: number; score: number } | null = null;
   for (const o of envoyTargets(s, p)) {
-    const need = envoyNeed(o, p);
+    const need = envoyNeed(o, p, s.tech[p]);
     if (need <= 0) continue;
     const dice = (favourNeeded(o) - favourOf(s, o, p)) / (need / 6);
     // income, walled cities (which may decide the war) and a share of the troops
@@ -594,6 +618,8 @@ class Ctx {
         const chance = (trials: number) => { const l = lead(); return odds(types(), defTypes, tech, defTech, tg.land, trials, walls, l.a, l.d, l.bash, field()); };
         let o = { win: 0, left: 0, lost: 0 };
         for (const op of ordered) {
+          // a unit may be in a landing and a march both: it goes in one
+          if (op.units.some(u => chosen.some(c => c.units.some(x => x.id === u.id)))) continue;
           chosen.push(op);
           o = chance(120);
           if (o.win >= 0.9) break;

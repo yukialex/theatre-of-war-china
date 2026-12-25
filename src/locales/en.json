@@ -374,6 +374,7 @@
   "rules.col.defBonus": "Defender bonus",
   "rules.col.cavalry": "Cavalry attacking",
   "rules.col.chariot": "Chariots fighting",
+  "rules.col.halfPrice": "Half price: {list}",
   "terrain.plain": "Plain",
   "terrain.hills": "Hills",
   "terrain.mountains": "Mountains",
@@ -468,5 +469,16 @@
   "ui.treaty.confirm": "Leave the league? Cost: {cost}. Your armies in your allies' lands attack them this turn, and theirs in yours withdraw.",
   "ui.treaty.offerTo": "Offer {who} a treaty",
   "ui.treaty.offered": "Treaty offered this turn.",
-  "ui.treaty.waiting": "Waiting for an answer: {list}."
+  "ui.treaty.waiting": "Waiting for an answer: {list}.",
+  "err.noReforms": "There are no reforms in this era.",
+  "err.noResearch": "There are no stratagems to study in this era.",
+  "err.reformDone": "You have already made a reform this turn.",
+  "err.reformWhen": "Reforms are made at the start of your turn, before you buy units.",
+  "err.reformWhich": "You have already made the reform {tech}.",
+  "err.reformCost": "{tech} costs {cost}; you have {have}.",
+  "log.reform": "{who} makes the reform {tech}, for {cost}.",
+  "ui.reform.title": "Reforms",
+  "ui.reform.help": "Once a turn, before buying units, you may make one reform. Its effect lasts for the rest of the game.",
+  "ui.reform.make": "Make it ({cost})",
+  "ui.reform.done": "Reform made this turn."
 }

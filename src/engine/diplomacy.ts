@@ -6,6 +6,7 @@
 import type { GameState, Power } from './types';
 import { SCN, isPlaying } from './rules';
 import { TERRITORY, landNeighbors } from './board';
+import { reformEnvoy } from './reforms';
 
 /** favour of a faction that has attacked the minor power: its envoys are refused */
 export const REFUSED = -1;
@@ -14,7 +15,10 @@ export const favourOf = (s: Pick<GameState, 'favour'>, minor: Power, p: Power) =
 /** the favour that wins a minor power over (0 if it cannot be) */
 export const favourNeeded = (minor: Power) => SCN.diplomacy?.minors[minor]?.favour ?? 0;
 /** what a faction's envoy dice must roll for this minor power */
-export const envoyNeed = (minor: Power, p: Power) => SCN.diplomacy?.minors[minor]?.need?.[p] ?? SCN.diplomacy?.need ?? 0;
+export function envoyNeed(minor: Power, p: Power, tech?: string[]): number {
+  const base = SCN.diplomacy?.minors[minor]?.need?.[p] ?? SCN.diplomacy?.need ?? 0;
+  return base > 0 ? Math.min(5, base + reformEnvoy(tech)) : base;
+}
 
 /** the minor powers a faction can send an envoy to now: still holding land next to the faction's own, and willing */
 export function envoyTargets(s: Pick<GameState, 'owner' | 'favour'>, p: Power): Power[] {

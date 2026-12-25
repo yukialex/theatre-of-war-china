@@ -34,7 +34,7 @@ describe('translations', () => {
       const [a, b] = [sc.locales.en!, sc.locales['zh-Hant']!];
       expect(keys(b).filter(k => !k.startsWith('place.')), sc.id).toEqual(keys(a).filter(k => !k.startsWith('place.')));
       const need = [...sc.factions.flatMap(f => ['faction.' + f.id, 'faction.' + f.id + '.short']), ...Object.keys(sc.units).map(u => 'unit.' + u),
-        ...sc.sides.map(s => 'side.' + s), ...sc.techTable.flatMap(x => ['tech.' + x, 'tech.' + x + '.text']), 'money',
+        ...sc.sides.map(s => 'side.' + s), ...[...sc.techTable, ...Object.keys(sc.reforms ?? {})].flatMap(x => ['tech.' + x, 'tech.' + x + '.text']), 'money',
         `era.${sc.id}.name`, `era.${sc.id}.years`, `era.${sc.id}.intro`, `era.${sc.id}.win`,
         ...sc.optionalRules.flatMap(r => [`era.${sc.id}.opt.${r.id}`, `era.${sc.id}.opt.${r.id}.note`]),
         ...sc.ruleSections.flatMap(r => [`rules.${r}.title`, `rules.${r}.body`])];
