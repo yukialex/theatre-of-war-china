@@ -70,16 +70,18 @@ export function reformPlan(s: GameState): Command | null {
   return best ? { t: 'reform', id: best.id } : null;
 }
 
+/** knobs for balance runs: how much heavier than any other the leading state must be before the others league against it */
+export const AI_TUNING = { lead: 1.25, city: 6, leaderTarget: 1.5, cityWeight: 3 };
 /** a great state's weight in the balance of power: its income and three for each walled city it holds */
 export function weight(s: GameState, p: Power): number {
   let cities = 0;
   for (const t in TERRITORY) if (s.owner[t] === p && wallStrength(t)) cities++;
-  return nationalProduction(s, p) + 3 * cities;
+  return nationalProduction(s, p) + AI_TUNING.cityWeight * cities;
 }
-/** the state that leads the balance of power, if it clearly does: a quarter heavier than any other */
+/** the state that leads the balance of power, if it clearly does: AI_TUNING.lead times as heavy as any other */
 export function leaderOf(s: GameState): Power | null {
   const w = Object.keys(CAPITAL).filter(q => standing(s, q)).map(q => ({ q, v: weight(s, q) })).sort((x, y) => y.v - x.v);
-  return w.length > 1 && w[0].v >= 1.25 * w[1].v ? w[0].q : null;
+  return w.length > 1 && w[0].v >= AI_TUNING.lead * w[1].v ? w[0].q : null;
 }
 function borders(s: GameState, a: Power, b: Power): boolean {
   for (const t in TERRITORY) if (s.owner[t] === a && [...landNeighbors(t)].some(n => s.owner[n] === b)) return true;
@@ -531,10 +533,13 @@ class Ctx {
     const targets: Target[] = [];
     const wooed = courted(s, p);
     const goals = this.riverGoals();
+    // among warring states, the one ahead is everyone's enemy first, and walled cities decide the war
+    const leader = SCN.treaties ? leaderOf(s) : null;
     for (const t in TERRITORY) {
       const o = s.owner[t];
       if (!o || !enemySide(o, p) || wooed.has(o)) continue; // not a minor power it is courting
-      const v = TERRITORY[t].ipc + (t === CAPITAL[o] ? 30 : 0) + (s.ic[t] ? 4 : 0);
+      let v = TERRITORY[t].ipc + (t === CAPITAL[o] ? 30 : 0) + (s.ic[t] ? 4 : 0) + (SCN.treaties && wallStrength(t) ? AI_TUNING.city : 0);
+      if (leader && o === leader && p !== leader) v *= AI_TUNING.leaderTarget;
       targets.push({ at: t, value: v + 1, land: true });
     }
     for (const z in ZONE) {

@@ -78,10 +78,11 @@ describe('戰國 victory', () => {
     expect(zhanguo.victory(s, false, () => 0)).toBeNull();
     s.owner.wan = 'qin'; s.owner.chen = 'qin';
     expect(cityCounts(s).qin).toBe(3);
+    expect(cityCounts(s)).toMatchObject({ han: 2, yan: 2 }); // 陽翟 and 下都
     expect(zhanguo.victory(s, true, p => nationalProduction(s, p))?.side).toBe('qin');
     const t = game(); t.round = TURN_LIMIT;
-    // 齊 and 楚 tie on walled cities once 楚 loses 宛 to 韓; the richer wins
-    t.owner.wan = 'han';
+    // 齊 and 楚 tie on walled cities once 楚 loses 宛 to 秦; the richer wins
+    t.owner.wan = 'qin';
     expect(cityCounts(t).qi).toBe(cityCounts(t).chu);
     const rich = (p: string) => p === 'qi' ? 30 : 5;
     expect(zhanguo.victory(t, true, rich)?.side).toBe('qi');

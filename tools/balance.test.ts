@@ -4,7 +4,13 @@
 import { test } from 'vitest';
 import { tm } from '../src/i18n/i18n';
 import { createGame, nationalProduction } from '../src/engine/setup';
-import { aiStep, AI_STATS } from '../src/ai/ai';
+import { aiStep, AI_STATS, AI_TUNING } from '../src/ai/ai';
+
+// LEAD=1.15: how much heavier the leading state must be before the computers league against it
+if (process.env.LEAD) AI_TUNING.lead = Number(process.env.LEAD);
+if (process.env.CWEIGHT) AI_TUNING.cityWeight = Number(process.env.CWEIGHT);
+if (process.env.CITY) AI_TUNING.city = Number(process.env.CITY);
+if (process.env.LTARGET) AI_TUNING.leaderTarget = Number(process.env.LTARGET);
 import { CAPITAL, SCN, TURN_ORDER, UNITS, SIDE } from '../src/engine/rules';
 import { DEFAULT_SCENARIO } from '../src/scenarios';
 import { TERRITORY, landNeighbors } from '../src/engine/board';

@@ -13,7 +13,7 @@ if (!neDir) { console.error('usage: node tools/build-map-zhanguo.mjs <Natural Ea
 // [id, 中文, English, production bonus for holding all of it]
 const REGIONS = [
   ['yongzhou', '雍州', 'Yongzhou', 2], ['bashu', '梁州', 'Liangzhou (Ba–Shu)', 2], ['jizhou', '冀州', 'Jizhou', 2], ['bingzhou', '并州', 'Bingzhou', 1],
-  ['youzhou', '幽州', 'Youzhou', 1], ['qingzhou', '青州', 'Qingzhou', 2], ['yanzhou', '兗州', 'Yanzhou', 1], ['xuzhou', '徐州', 'Xuzhou', 1],
+  ['youzhou', '幽州', 'Youzhou', 2], ['qingzhou', '青州', 'Qingzhou', 2], ['yanzhou', '兗州', 'Yanzhou', 1], ['xuzhou', '徐州', 'Xuzhou', 1],
   ['yuzhou', '豫州', 'Yuzhou', 3], ['jingzhou', '荊州', 'Jingzhou', 1], ['yangzhou', '揚州', 'Yangzhou', 2],
 ];
 
@@ -39,8 +39,8 @@ const J = [
   ['langzhong', '閬中', 'Langzhong', 'bashu', 106.0, 31.6, 'hills', 1, 'baguo'],
   // 冀州
   ['hedong', '河東', 'Hedong', 'jizhou', 111.1, 35.3, 'hills', 2, 'liang'],
-  ['pingyang', '平陽', 'Pingyang', 'jizhou', 111.5, 36.1, 'hills', 1, 'han'],
-  ['shangdang', '上黨', 'Shangdang', 'jizhou', 113.0, 36.3, 'mountains', 1, 'han'],
+  ['pingyang', '平陽', 'Pingyang', 'jizhou', 111.5, 36.1, 'hills', 2, 'han'],
+  ['shangdang', '上黨', 'Shangdang', 'jizhou', 113.0, 36.3, 'mountains', 2, 'han'],
   ['henei', '河內', 'Henei', 'jizhou', 113.6, 35.3, 'plain', 2, 'liang'],
   ['handan', '邯鄲', 'Handan', 'jizhou', 114.5, 36.6, 'plain', 3, 'zhao'],
   ['julu', '鉅鹿', 'Julu', 'jizhou', 115.2, 37.4, 'plain', 1, 'zhao'],
@@ -58,8 +58,8 @@ const J = [
   ['wuyang', '武陽', 'Wuyang', 'youzhou', 115.5, 39.3, 'plain', 2, 'yan'],
   ['shanggu', '上谷', 'Shanggu', 'youzhou', 115.5, 40.6, 'hills', 1, 'yan'],
   ['yuyang', '漁陽', 'Yuyang', 'youzhou', 117.2, 40.6, 'hills', 1, 'yan'],
-  ['youbeiping', '右北平', 'Youbeiping', 'youzhou', 118.7, 40.4, 'hills', 0, null],
-  ['liaoxi', '遼西', 'Liaoxi', 'youzhou', 120.4, 41.0, 'hills', 0, null],
+  ['youbeiping', '右北平', 'Youbeiping', 'youzhou', 118.7, 40.4, 'hills', 1, null],
+  ['liaoxi', '遼西', 'Liaoxi', 'youzhou', 120.4, 41.0, 'hills', 1, null],
   ['liaodong', '遼東', 'Liaodong', 'youzhou', 122.9, 41.0, 'hills', 1, null, 270],
   // 青州
   ['linzi', '臨淄', 'Linzi', 'qingzhou', 118.3, 36.85, 'plain', 3, 'qi'],
@@ -119,6 +119,8 @@ const CITIES = [
   ['wancity', '宛', 'Wan', 'wan', 112.53, 33.0], ['chencity', '陳', 'Chen', 'chen', 114.88, 33.73],
   ['jicheng', '薊城', 'Ji', 'ji', 116.38, 39.9], ['chengzhou', '成周', 'Chengzhou', 'luoyi', 112.65, 34.72],
   ['lingshou', '靈壽', 'Lingshou', 'zhongshan', 114.38, 38.3],
+  // 韓's old capital, and 燕's lower capital 下都
+  ['yangzhaicity', '陽翟', 'Yangzhai', 'yangzhai', 113.46, 34.15], ['xiadu', '下都', 'Xiadu', 'wuyang', 115.45, 39.35],
 ];
 
 // Borders that are passes: [space, space, id, 中文, English, lon, lat]. A pass also makes a link where the grid
