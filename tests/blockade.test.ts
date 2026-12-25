@@ -109,6 +109,25 @@ describe('the computer player and blockades', () => {
     expect(sea).toBeGreaterThanOrEqual(0);
     expect(land).toBeGreaterThan(sea);
   });
+  it('marches to a crossing that is open rather than wait at one that is held', () => {
+    const s = wei('nonCombatMove');
+    for (const t of ['jiujiang', 'guangling']) s.owner[t] = 'wei';
+    add(s, 'mc', 'wu', 'r_ruxu'); // 牛渚 shut, 京口 open
+    for (const t in s.owner) if (s.owner[t] && t !== 'danyang') s.owner[t] = 'wei'; // 丹陽 is the only enemy space
+    add(s, 'inf', 'wu', 'danyang');
+    const army = [...Array(6)].map(() => add(s, 'arm', 'wei', 'jiujiang')); // more than 九江 keeps at home
+    const moved = (aiPlan(s).filter(c => c.t === 'move') as Extract<Command, { t: 'move' }>[]).filter(c => c.units.some(id => army.some(u => u.id === id)));
+    expect(moved.some(c => c.path.at(-1) === 'guangling')).toBe(true);
+  });
+  it('sends warships a stretch can spare to one that guards a crossing with none', () => {
+    const s = createGame(3);
+    s.units = []; s.turn = TURN_ORDER.indexOf('wu'); s.phase = 'nonCombatMove';
+    const fleet = [...Array(4)].map(() => add(s, 'mc', 'wu', 'r_ruxu')); // 牛渚 well held, 京口 (江口) empty
+    add(s, 'inf', 'wei', 'jiujiang'); add(s, 'inf', 'wei', 'guangling');
+    const moved = (aiPlan(s).filter(c => c.t === 'move') as Extract<Command, { t: 'move' }>[]).filter(c => c.units.some(id => fleet.some(u => u.id === id)));
+    expect(moved.some(c => c.path.at(-1) === 'r_jiangkou')).toBe(true);
+    expect(moved.length).toBeLessThan(4);
+  });
   it('keeps its warships on a stretch that guards its land', () => {
     const s = createGame(3);
     s.units = []; s.turn = TURN_ORDER.indexOf('wu'); s.phase = 'nonCombatMove';

@@ -5,6 +5,7 @@ import { apply, currentPower, enemiesAt, friendlyTerritory, isNeutral, pickLosse
 import { CAPITAL, LOSS_ORDER, SCN, SIDE, UNITS, attackValue, cost, defenseValue, isAir, isLand, isSea, moveValue, hasTag, useSides, stepCost, riverStops, terrainSpec, withBonus, BORDER_DEFENSE, CITY_DEFENSE, leadership } from '../engine/rules';
 import { wallsLeft, wallStrength } from '../engine/siege';
 import { commandOf, commanders, hasTrait, isGeneral, traitOf } from '../engine/generals';
+import { nationalProduction } from '../engine/setup';
 import { blockade, crossingsOf, holdsRiver, isWarship } from '../engine/blockade';
 import { envoyNeed, envoyPhase, envoyTargets, favourNeeded, favourOf } from '../engine/diplomacy';
 import { TERRITORY, ZONE, allNeighbors, borderBetween, canalNeighbors, coastOf, hasPoint, isTerritory, isZone, landNeighbors, seaNeighbors } from '../engine/board';
@@ -68,6 +69,16 @@ function bestSuitor(s: GameState, p: Power): { minor: Power; dice: number; score
     if (!best || score > best.score) best = { minor: o, dice: Math.ceil(dice), score };
   }
   return best && best.score >= 0.25 ? best : null;
+}
+/** what taking a territory is worth to p beyond its income: a capital its owner's treasury and some
+ * turns of its income, and a capture that wins the war more than any army */
+export function capturePrize(w: GameState, p: Power, t: string): number {
+  const o = w.owner[t];
+  if (!o) return 0;
+  const owner = { ...w.owner, [t]: p };
+  const won = SCN.victory({ ...w, owner }, false, q => nationalProduction({ owner }, q));
+  if (won && won.side === SIDE[p]) return 10000;
+  return t === CAPITAL[o] ? (w.ipc[o] ?? 0) + 4 * nationalProduction(w, o) : 0;
 }
 /** minor powers the faction is winning over, or means to: it does not attack them */
 export function courted(s: GameState, p: Power): Set<Power> {
@@ -151,11 +162,11 @@ export function odds(att: UnitType[], def: UnitType[], ta: Tech[], td: Tech[], l
   if (!att.length) return { win: 0, left: 0, lost: 0 };
   let wins = 0, left = 0, lost = 0;
   const full = att.reduce((x, t) => x + UNITS[t].cost, 0);
-  const bash = SCN.siege?.engineTech && ta.includes(SCN.siege.engineTech) ? 2 : 1;
+  const bash = SCN.siege?.engineTech && (ta ?? []).includes(SCN.siege.engineTech) ? 2 : 1; // a minor power has no research list
   for (let i = 0; i < trials; i++) {
     let a = sortLoss(att), d = sortLoss(def), w = walls;
     if (aa) a = a.filter(t => !isAir(t) || rnd() * 6 >= 1);
-    for (let r = 0; r < 12 && a.length && d.length; r++) {
+    for (let r = 0; r < 80 && a.length && d.length; r++) {
       let ah = 0, dh = 0;
       if (w > 0) w -= bash * a.filter(t => hasTag(t, 'siege')).length + bashA;
       for (const v of led(a.map(t => withBonus(attackValue(t, ta), land && hasTag(t, 'cavalry') ? field.cavalry : 0)), a, leadA)) if (rnd() * 6 < v) ah++;
@@ -230,9 +241,11 @@ class Ctx {
         for (const x in sd) for (const c of coastOf(x)) if (friendlyTerritory(w, c, this.p)) push(c, 3 + sd[x]);
       }
     }
+    // a river held by enemy warships is no way to the front
+    const cross = crossable(w, this.p, true);
     for (let d = 0; d < buckets.length; d++) for (const a of buckets[d] ?? []) {
       if (dist[a] !== d) continue;
-      for (const b of landNeighbors(a)) if (friendlyTerritory(w, b, this.p)) push(b, d + 1);
+      for (const b of landNeighbors(a)) if (friendlyTerritory(w, b, this.p) && (d > 0 || cross(b, a))) push(b, d + 1);
     }
     return dist;
   }
@@ -251,6 +264,16 @@ class Ctx {
       if (best) out.set(z, best);
     }
     return out;
+  }
+  capturePrize(t: string, w = this.w): number { return capturePrize(w, this.p, t); }
+  /** own warships' strength on a stretch, and what it should be against enemy warships within two stretches */
+  fleetAt(z: string, w = this.w): number {
+    return w.units.filter(u => u.at === z && u.owner === this.p && isWarship(u.type)).reduce((a, u) => a + attackValue(u.type, w.tech[this.p]), 0);
+  }
+  fleetWanted(z: string, w = this.w): number {
+    const near = spaceDistSea(z, 2);
+    const foe = w.units.filter(u => near[u.at] !== undefined && isWarship(u.type) && enemySide(u.owner, this.p)).reduce((a, u) => a + attackValue(u.type, w.tech[u.owner]), 0);
+    return Math.max(2, foe * 1.3 + 1);
   }
   /** stretches of river that guard a crossing between own land and enemy land */
   stations(w = this.w): Set<string> {
@@ -299,7 +322,7 @@ class Ctx {
     const mine = w.units.filter(u => u.at === t && !enemySide(u.owner, this.p) && !without.has(u.id) && !u.onTransport);
     const foe = w.units.find(u => enemySide(u.owner, this.p))?.owner;
     // own walls and generals count for the defence
-    return odds(th, mine.map(u => u.type), foe ? w.tech[foe] : [], w.tech[this.p], true, 80, wallsLeft(w, t), 0, 2 * commandOf(mine.filter(isGeneral), [], 'defender', true).lead, 0, fieldOf(t, [], () => null)).win;
+    return odds(th, mine.map(u => u.type), foe ? w.tech[foe] ?? [] : [], w.tech[this.p], true, 80, wallsLeft(w, t), 0, 2 * commandOf(mine.filter(isGeneral), [], 'defender', true).lead, 0, fieldOf(t, [], () => null)).win;
   }
   /** the capital's defenders that must stay home: the fewest, strongest first, that keep the risk low */
   /** defenders that stay home: at the capital, and (with a looser limit) at every other own factory */
@@ -324,7 +347,7 @@ class Ctx {
     let lo = 0, hi = here.length;
     while (lo < hi) {
       const mid = (lo + hi) >> 1;
-      const r = odds(th, [...others, ...here.slice(0, mid).map(u => u.type)], foe ? w.tech[foe] : [], w.tech[this.p], true, 100, wallsLeft(w, cap), 0, 0, 0, fieldOf(cap, [], () => null)).win;
+      const r = odds(th, [...others, ...here.slice(0, mid).map(u => u.type)], foe ? w.tech[foe] ?? [] : [], w.tech[this.p], true, 100, wallsLeft(w, cap), 0, 0, 0, fieldOf(cap, [], () => null)).win;
       if (r <= limit) hi = mid; else lo = mid + 1;
     }
     // never leave the capital with fewer than two defenders while enemy transports are in reach
@@ -455,7 +478,7 @@ class Ctx {
       const defenders = enemiesAt(s, tg.at, p).filter(u => u.type !== 'aa' && !u.onTransport);
       const hasAA = enemiesAt(s, tg.at, p).some(u => u.type === 'aa');
       const defTypes: UnitType[] = [...defenders.map(u => u.type), ...(hasAA ? ['aa' as UnitType] : [])];
-      const prize = (tg.land ? TERRITORY[tg.at].ipc * 3 + tg.value : (goals.get(tg.at) ?? 0) * 2) + defenders.reduce((a, u) => a + UNITS[u.type].cost, 0);
+      const prize = (tg.land ? TERRITORY[tg.at].ipc * 3 + tg.value + this.capturePrize(tg.at) : (goals.get(tg.at) ?? 0) * 2) + defenders.reduce((a, u) => a + UNITS[u.type].cost, 0);
       const defTech = defenders[0] ? s.tech[defenders[0].owner] ?? [] : [];
       const walls = tg.land ? wallsLeft(s, tg.at) : 0;
       const lead = () => leads(s, tg.at, p, chosen.flatMap(o => o.units), defenders, tg.land);
@@ -618,11 +641,17 @@ class Ctx {
     //    stretches the enemy holds against own crossings, then stay with the transports
     const stations = this.stations();
     const goals = [...this.riverGoals().keys()];
+    //    (a ship a station can spare goes to one that is short)
     for (const sh of this.mine().filter(u => isWarship(u.type) && !u.phaseMoved)) {
-      if (stations.has(sh.at) && !enemiesAt(this.w, sh.at, p).length) continue;
-      const open = [...stations].filter(z => !enemiesAt(this.w, z, p).length && !this.w.units.some(u => u.at === z && isWarship(u.type) && !enemySide(u.owner, p)));
       const left = moveValue(sh.type, tech) - sh.moved;
-      let route = open.length ? seaRoute(this.w, p, sh.at, new Set(open), left) : null;
+      const short = [...stations].filter(z => z !== sh.at && !enemiesAt(this.w, z, p).length && this.fleetAt(z) < this.fleetWanted(z));
+      if (stations.has(sh.at) && !enemiesAt(this.w, sh.at, p).length) {
+        if (!short.length || this.fleetAt(sh.at) - attackValue(sh.type, tech) < this.fleetWanted(sh.at)) continue;
+        const r = seaRoute(this.w, p, sh.at, new Set(short), left);
+        if (r && r.length) this.try({ t: 'move', units: [sh.id], path: r });
+        continue;
+      }
+      let route = short.length ? seaRoute(this.w, p, sh.at, new Set(short), left) : null;
       if (!route && goals.length) {
         const near = new Set(goals.flatMap(z => [...seaNeighbors(z)]).filter(z => !enemiesAt(this.w, z, p).length));
         if (!near.has(sh.at)) route = seaRoute(this.w, p, sh.at, near, 8)?.slice(0, left) ?? null;
@@ -744,7 +773,9 @@ class Ctx {
       else if (isSea(type as UnitType)) {
         const zones = factories.flatMap(t => [...coastOf(t)]);
         const trWaiting = (z: string) => [...coastOf(z)].reduce((a, t) => a + this.mine().filter(u => u.at === t && isLand(u.type)).length, 0);
-        const rivers = isWarship(type) ? [...this.riverGoals().keys(), ...this.stations()] : [];
+        // stretches short of warships first, then those the enemy holds against a crossing, then any it guards
+        const st = [...this.stations()], shortOf = st.filter(z => this.fleetAt(z) < this.fleetWanted(z)), goals = [...this.riverGoals().keys()];
+        const rivers = !isWarship(type) ? [] : shortOf.length ? shortOf : goals.length ? goals : st;
         const toRiver = (z: string) => rivers.length ? Math.min(...rivers.map(r => spaceDistSea(r, 4)[z] ?? 9)) : 0;
         spots = [...new Set(zones)].filter(z => this.w.options.navalPlacementEnemyZones || !enemiesAt(this.w, z, p).length).sort((a, b) => toRiver(a) - toRiver(b) || trWaiting(b) - trWaiting(a));
       } else {

@@ -3,7 +3,8 @@
 import { describe, it, expect } from 'vitest';
 import { createGame } from '../src/engine/setup';
 import { apply } from '../src/engine/game';
-import { aiPlan, fieldOf, landReach, odds } from '../src/ai/ai';
+import { aiPlan, capturePrize, fieldOf, landReach, odds } from '../src/ai/ai';
+import { nationalProduction } from '../src/engine/setup';
 import { TURN_ORDER, useScenario } from '../src/engine/rules';
 import type { Command, GameState, Unit, UnitType } from '../src/engine/types';
 
@@ -92,5 +93,26 @@ describe('generals', () => {
     for (let k = 0; k < 3; k++) add(s, 'mc', 'wu', 'r_ruxu', { phaseMoved: 'noncombat' });
     add(s, 'mc', 'wei', 'r_ruxu');
     expect(moves(s).find(c => c.units.includes(g.id))?.path.at(-1)).toBe('danyang'); // 丹陽, on the 濡須 stretch
+  });
+});
+
+describe('minor powers in the computer\'s reckoning', () => {
+  it('weighs the danger from a minor power, which has no research list', () => {
+    const s = blank('wei', 'nonCombatMove');
+    for (let i = 0; i < 3; i++) add(s, 'inf', 'wei', 'yingchuan');
+    for (let i = 0; i < 6; i++) add(s, 'inf', 'zhanglu', 'nanyang'); // a minor power's army first among the enemies
+    s.owner.nanyang = 'zhanglu';
+    expect(() => aiPlan(s)).not.toThrow();
+  });
+});
+
+describe('what an attack is worth', () => {
+  it('a capture that wins the war outweighs any army; a capital is worth its owner\'s treasury and income', () => {
+    const s = createGame(3);
+    expect(capturePrize(s, 'shu', 'yingchuan')).toBe(10000);       // 許 wins the war for the alliance
+    expect(capturePrize(s, 'wei', 'danyang')).toBe(s.ipc.wu + 4 * nationalProduction(s, 'wu'));
+    s.owner.changsha = 'wei';
+    expect(capturePrize(s, 'wei', 'danyang')).toBe(10000);         // the second allied capital
+    expect(capturePrize(s, 'wei', 'nanjun')).toBe(0);              // not a capital
   });
 });

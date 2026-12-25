@@ -32,7 +32,7 @@ The game is in Traditional Chinese first, with English as a second language; see
 
 `npm run map:sanguo -- <folder>` rebuilds the 三國 map, `src/scenarios/sanguo/map.json`, and its place names, `places.json`. The 郡, 州, passes, fords, cities, river stretches and seas are tables in `tools/build-map-sanguo.mjs`. It needs two Natural Earth files in `<folder>`, from [natural-earth-vector/geojson](https://github.com/nvkelso/natural-earth-vector/tree/master/geojson): `ne_10m_rivers_lake_centerlines.geojson` and `ne_10m_lakes.geojson`.
 
-`npm run selfplay` plays computer-only games and prints each power's production round by round; `SEEDS=1,2,3 ROUNDS=20` choose the games and their length. `npm run balance` compares the starting armies and plays a batch of computer games (`GAMES=20 ROUNDS=12`), reporting wins, each power's production by round and when capitals fall. Both take `SCENARIO=<era id>` to choose the era.
+`npm run selfplay` plays computer-only games and prints each power's production round by round; `SEEDS=1,2,3 ROUNDS=20` choose the games and their length. `npm run balance` compares the starting armies and plays a batch of computer games (`GAMES=20 ROUNDS=12`), reporting wins, how each game ended, the walled cities each side holds at the end, each power's production by round and when capitals fall. `FIRST=21` starts at another game number, so several batches can run side by side; `OPTIONS='{"turnLimit":false}'` sets optional rules. Both take `SCENARIO=<era id>` to choose the era.
 
 ## Deploy
 
