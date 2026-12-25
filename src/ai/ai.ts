@@ -8,6 +8,7 @@ import { commandOf, commanders, hasTrait, isGeneral, traitOf } from '../engine/g
 import { nationalProduction } from '../engine/setup';
 import { blockade, crossingsOf, holdsRiver, isWarship } from '../engine/blockade';
 import { envoyNeed, envoyPhase, envoyTargets, favourNeeded, favourOf } from '../engine/diplomacy';
+import { leagueOf, leaveCost, offersTo, standing, treatyPhase, treatyTargets } from '../engine/treaties';
 import { TERRITORY, ZONE, allNeighbors, borderBetween, canalNeighbors, coastOf, hasPoint, isTerritory, isZone, landNeighbors, seaNeighbors } from '../engine/board';
 
 const enemySide = (a: Power, b: Power) => SIDE[a] !== SIDE[b];
@@ -30,7 +31,12 @@ export function aiPlan(s: GameState): Command[] {
   const ctx = new Ctx(s);
   switch (s.phase) {
     // the computer keeps faith with its allies: a shared victory is its victory too
-    case 'research': { const e = envoyPlan(s); return e ? [e, { t: 'endPhase' }] : [{ t: 'endPhase' }]; }
+    case 'research': {
+      const tr = treatyPlan(s);
+      if (tr) return [tr];
+      const e = envoyPlan(s);
+      return e ? [e, { t: 'endPhase' }] : [{ t: 'endPhase' }];
+    }
     case 'purchase': return ctx.finish(ctx.purchase());
     case 'combatMove': return ctx.finish(ctx.combatMove());
     case 'combat': return [ctx.combatStep()];
@@ -38,6 +44,49 @@ export function aiPlan(s: GameState): Command[] {
     case 'place': return ctx.finish(ctx.placement());
     default: return [];
   }
+}
+
+/** a great state's weight in the balance of power: its income and three for each walled city it holds */
+export function weight(s: GameState, p: Power): number {
+  let cities = 0;
+  for (const t in TERRITORY) if (s.owner[t] === p && wallStrength(t)) cities++;
+  return nationalProduction(s, p) + 3 * cities;
+}
+/** the state that leads the balance of power, if it clearly does: a quarter heavier than any other */
+export function leaderOf(s: GameState): Power | null {
+  const w = Object.keys(CAPITAL).filter(q => standing(s, q)).map(q => ({ q, v: weight(s, q) })).sort((x, y) => y.v - x.v);
+  return w.length > 1 && w[0].v >= 1.25 * w[1].v ? w[0].q : null;
+}
+function borders(s: GameState, a: Power, b: Power): boolean {
+  for (const t in TERRITORY) if (s.owner[t] === a && [...landNeighbors(t)].some(n => s.owner[n] === b)) return true;
+  return false;
+}
+/**
+ * The computer's treaties keep the balance of power (合縱): it joins with others against the state that
+ * leads, never with the leader itself; it accepts any offer that does not strengthen the leader, and leaves
+ * a league once the leader is in it and leaving is free. The leader itself is never offered or accepts.
+ */
+export function treatyPlan(s: GameState): Command | null {
+  if (!SCN.treaties || !treatyPhase(s)) return null;
+  const p = currentPower(s);
+  if (!standing(s, p)) return null;
+  const leader = leaderOf(s);
+  for (const from of offersTo(s, p)) {
+    const ok = p !== leader && from !== leader && !leagueOf(s, from).includes(leader ?? '') && treatyTargets({ ...s, offers: [] }, from).includes(p);
+    return { t: 'answerTreaty', from, accept: ok };
+  }
+  const mine = leagueOf(s, p);
+  if (mine.length && leader && leader !== p && mine.includes(leader) && !leaveCost(s, p) && !Object.values(s.purchases).some(n => n)) return { t: 'leaveLeague' };
+  if (s.offerDone || !leader || leader === p) return null;
+  let best: { q: Power; v: number } | null = null;
+  for (const q of treatyTargets(s, p)) {
+    if (q === leader) continue;
+    const front = borders(s, q, leader), near = borders(s, p, leader);
+    if (!front && !near) continue;
+    const v = (front ? 2 : 0) + (borders(s, p, q) ? 1 : 0) + weight(s, q) / 20;
+    if (!best || v > best.v) best = { q, v };
+  }
+  return best ? { t: 'offerTreaty', to: best.q } : null;
 }
 
 /**

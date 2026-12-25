@@ -34,7 +34,7 @@ test('balance report', () => {
   const perPower: Record<Power, number[][]> = Object.fromEntries(TURN_ORDER.map(p => [p, []]));
   // minor powers won over by envoys: who, by whom, in which round
   const joins = (s: GameState) => {
-    const j = s.log.filter(l => l.msg.k === 'log.minorJoins').map(l => `round ${l.round}: ${tm(l.msg, 'en')}`);
+    const j = s.log.filter(l => l.msg.k === 'log.minorJoins' || (process.env.LEAGUES && ['log.treatyMade', 'log.leagueLeft', 'log.leagueLeftEarly'].includes(l.msg.k))).map(l => `round ${l.round}: ${tm(l.msg, 'en')}`);
     return j.length ? '; joined: ' + j.join(' ') : '';
   };
   for (let g = first; g < first + games; g++) {

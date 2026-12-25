@@ -78,6 +78,8 @@ export interface Scenario {
   blockades?: Record<string, string>;
   /** winning minor powers over with envoys (see src/engine/diplomacy.ts) */
   diplomacy?: DiplomacySpec;
+  /** treaties the great states may make and leave during the game (see src/engine/treaties.ts) */
+  treaties?: TreatySpec;
   /** alliances that a member may break at the start of its turn (see breakAlliance in game.ts) */
   alliances?: AllianceSpec[];
   /** the era's generals, by id (names are 'general.<id>'); placed with '@<id>' in a set-up */
@@ -105,6 +107,13 @@ export interface DiplomacySpec {
   need: number;
   /** per minor power: the favour that wins it over, and its leanings (a faction's own number to roll; 0: refuses it) */
   minors: Record<Power, { favour: number; need?: Record<Power, number> }>;
+}
+
+export interface TreatySpec {
+  /** rounds a member must keep a treaty before it may leave for free; leaving earlier costs half its treasury */
+  term: number;
+  /** the most states a league may have */
+  maxMembers: number;
 }
 
 export interface AllianceSpec {

@@ -69,6 +69,12 @@ export interface GameState {
   envoyDone?: boolean;
   /** sides changed during the game, such as a faction that broke its alliance; missing means as set up */
   sides?: Record<Power, Side>;
+  /** treaties offered and not yet answered (eras with treaties): each is answered at the start of the turn of `to` */
+  offers?: { from: Power; to: Power }[];
+  /** the round each league member joined its league */
+  leagueSince?: Record<Power, number>;
+  /** the state to move has offered a treaty this turn */
+  offerDone?: boolean;
   /** wall damage by walled city (eras with siege rules); missing means intact */
   walls?: Record<string, number>;
   rng: number;
@@ -113,6 +119,9 @@ export type Command =
   | { t: 'place'; type: Buyable; at: string }
   | { t: 'breakAlliance' }
   | { t: 'envoy'; minor: Power; dice: number }
+  | { t: 'offerTreaty'; to: Power }
+  | { t: 'answerTreaty'; from: Power; accept: boolean }
+  | { t: 'leaveLeague' }
   | { t: 'endPhase' };
 
 export interface GameEvent {

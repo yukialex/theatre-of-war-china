@@ -12,6 +12,7 @@ import { wallStrength, wallsLeft, damageWalls, engineDamage, repairWalls } from 
 import { command, hasTrait } from './generals';
 import { blockade, holdsRiver } from './blockade';
 import { REFUSED, envoyNeed, envoyPhase, envoyTargets, favourNeeded, favourOf } from './diplomacy';
+import { leagueOf, leaveCost, offersTo, treatyPhase, treatyTargets } from './treaties';
 
 // ---------- small helpers ----------
 export const currentPower = (s: GameState): Power => TURN_ORDER[s.turn];
@@ -99,6 +100,9 @@ function run(c: Ctx, cmd: Command) {
     case 'place': return place(c, p, cmd.type, cmd.at);
     case 'breakAlliance': return breakAlliance(c, p);
     case 'envoy': return envoy(c, p, cmd.minor, cmd.dice);
+    case 'offerTreaty': return offerTreaty(c, p, cmd.to);
+    case 'answerTreaty': return answerTreaty(c, p, cmd.from, cmd.accept);
+    case 'leaveLeague': return leaveLeague(c, p);
     case 'endPhase': return endPhase(c, p);
   }
 }
@@ -134,6 +138,16 @@ function breakAlliance(c: Ctx, p: Power) {
   s.sides = { ...s.sides, [p]: p };
   useSides(s);
   log(c, pay ? 'allianceBrokenEarly' : 'allianceBroken', { who: P(p), alliance: m('side.' + a!.side), cost: $(pay) }, 'alliance');
+  separate(c, p, former);
+}
+
+/**
+ * After p has left its former allies: its armies in their spaces stay (and fight there this turn); theirs in
+ * its spaces withdraw to a neighbouring space of their own side, or are interned, as are troops aboard boats
+ * of a side that is no longer theirs.
+ */
+function separate(c: Ctx, p: Power, former: Power[]) {
+  const s = c.s;
   for (const u of [...s.units]) {
     if (!s.units.includes(u)) continue;
     const carrier = u.onTransport !== undefined ? unitById(s, u.onTransport) : undefined;
@@ -143,6 +157,53 @@ function breakAlliance(c: Ctx, p: Power) {
     if (to) { log(c, 'withdraws', { who: P(u.owner), unit: unitName(u), from: name(u.at), where: name(to) }); u.at = to; }
     else destroy(c, u, 'interned', { where: name(u.at) });
   }
+}
+
+// ---------- treaties between great states (合縱連橫) ----------
+function offerTreaty(c: Ctx, p: Power, to: Power) {
+  const s = c.s;
+  if (!SCN.treaties) fail('noTreaties');
+  if (!treatyPhase(s)) fail('treatyWhen');
+  if (s.offerDone) fail('offerDone');
+  if (!treatyTargets(s, p).includes(to)) fail('offerWho', { who: P(to) });
+  (s.offers ??= []).push({ from: p, to });
+  s.offerDone = true;
+  log(c, 'treatyOffered', { who: P(p), to: P(to) }, 'alliance');
+}
+function answerTreaty(c: Ctx, p: Power, from: Power, accept: boolean) {
+  const s = c.s;
+  if (!treatyPhase(s)) fail('treatyWhen');
+  if (!offersTo(s, p).includes(from)) fail('offerNone', { who: P(from) });
+  s.offers = s.offers!.filter(o => !(o.from === from && o.to === p));
+  if (!accept) { log(c, 'treatyDeclined', { who: P(p), from: P(from) }, 'alliance'); return; }
+  // the offer must still be good: both standing, the newcomer in no league, and room in the league
+  if (!treatyTargets({ ...s, offers: [] }, from).includes(p)) fail('offerStale', { who: P(from) });
+  const side = s.sides?.[from]?.startsWith('league:') ? s.sides[from] : 'league:' + from;
+  const since = s.leagueSince ??= {};
+  if (!leagueOf(s, from).length) since[from] = s.round;
+  since[p] = s.round;
+  s.sides = { ...s.sides, [from]: side, [p]: side };
+  // an offer to or from a member of the new league by another member is moot now
+  s.offers = s.offers.filter(o => s.sides?.[o.from] !== s.sides?.[o.to]);
+  useSides(s);
+  log(c, 'treatyMade', { who: P(p), from: P(from), members: leagueOf(s, p).map(P) }, 'alliance');
+}
+function leaveLeague(c: Ctx, p: Power) {
+  const s = c.s;
+  const members = leagueOf(s, p);
+  if (!members.length) fail('leagueNone');
+  if (!treatyPhase(s) || Object.values(s.purchases).some(n => n)) fail('leaveWhen');
+  const pay = leaveCost(s, p);
+  s.ipc[p] -= pay;
+  const former = members.filter(q => q !== p);
+  const sides = { ...s.sides }, since = { ...s.leagueSince };
+  delete sides[p]; delete since[p];
+  // a league of one is no league
+  if (former.length === 1) { delete sides[former[0]]; delete since[former[0]]; }
+  s.sides = sides; s.leagueSince = since;
+  useSides(s);
+  log(c, pay ? 'leagueLeftEarly' : 'leagueLeft', { who: P(p), members: former.map(P), cost: $(pay) }, 'alliance');
+  separate(c, p, former);
 }
 
 // ---------- diplomacy with minor powers ----------
@@ -999,6 +1060,8 @@ function endTurn(c: Ctx, p: Power) {
     s.ipc[p] += inc;
     log(c, 'income', { who: P(p), cost: $(inc) }, 'income');
   } else log(c, 'noIncome', { who: P(p) }, 'income');
+  // offers the state did not answer this turn lapse
+  if (s.offers?.some(o => o.to === p)) s.offers = s.offers.filter(o => o.to !== p);
   checkVictory(c, s.turn === TURN_ORDER.length - 1);
   if (s.winner) { s.phase = 'gameOver'; return; }
   s.turn = (s.turn + 1) % TURN_ORDER.length;
@@ -1009,7 +1072,7 @@ function endTurn(c: Ctx, p: Power) {
 export function beginTurn(c: { s: GameState; ev: GameEvent[] }) {
   const s = c.s, p = currentPower(s);
   s.turnStartOwner = { ...s.owner };
-  s.capturedThisTurn = []; s.rocketUsed = false; s.researchDone = false; s.envoyDone = false; s.purchases = {}; s.placedAt = {}; s.battles = [];
+  s.capturedThisTurn = []; s.rocketUsed = false; s.researchDone = false; s.envoyDone = false; s.offerDone = false; s.purchases = {}; s.placedAt = {}; s.battles = [];
   for (const u of s.units) { u.moved = 0; u.phaseMoved = undefined; u.cargoDone = undefined; u.done = undefined; u.from = undefined; u.amphibious = undefined; u.sbr = undefined; }
   s.phase = 'research';
   // the owner mends its walls (the minor powers at the start of each round)

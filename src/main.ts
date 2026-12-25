@@ -19,6 +19,7 @@ import './locales';
 import { wallStrength, wallsLeft, isCutOff } from './engine/siege';
 import { traitOf } from './engine/generals';
 import { REFUSED, envoyNeed, envoyPhase, envoyTargets, favourNeeded, favourOf } from './engine/diplomacy';
+import { leagueOf, leaveCost, offersTo, treatyPhase, treatyTargets } from './engine/treaties';
 import { isWarship } from './engine/blockade';
 
 // ---------- language ----------
@@ -393,6 +394,27 @@ function envoyHtml(p: Power): string {
     <button data-a="envoy" data-k="${o}" ${ui.envoyDice * d.dieCost > G.ipc[p] ? 'disabled' : ''}>${esc(t('ui.envoy.send', { cost: money(ui.envoyDice * d.dieCost) }))}</button></div>`;
   return h + '</div>';
 }
+/** treaties with other great states (合縱連橫): offers to answer, the league to leave, or one to offer */
+function treatyHtml(p: Power): string {
+  const spec = SCN.treaties;
+  if (!spec || isAi(p) || G.owner[CAPITAL[p]] !== p) return '';
+  let h = `<div class="alliance"><h3>${esc(t('ui.treaty.title'))}</h3><p class="mut">${esc(t('ui.treaty.help', { max: spec.maxMembers }))}</p>`;
+  if (!treatyPhase(G)) return h + '</div>';
+  for (const from of offersTo(G, p)) h += `<div class="row"><span>${esc(t('ui.treaty.offerFrom', { who: fname(from) }))}</span>
+    <span class="btns"><button class="go" data-a="tans" data-k="${from}|1">${esc(t('ui.treaty.accept'))}</button><button data-a="tans" data-k="${from}|0">${esc(t('ui.treaty.decline'))}</button></span></div>`;
+  const mine = leagueOf(G, p).filter(q => q !== p);
+  if (mine.length) {
+    const price = leaveCost(G, p);
+    h += `<p class="mut">${esc(t('ui.treaty.members', { list: listText(mine.map(fname)) }))} ${esc(price ? t('ui.treaty.early', { cost: money(price), round: (G.leagueSince?.[p] ?? 0) + spec.term }) : t('ui.treaty.free'))}</p>`;
+    if (!Object.values(G.purchases).some(n => n)) h += `<div class="btns"><button class="danger" data-a="leaveLeague">${esc(t('ui.treaty.leave'))}</button></div>`;
+  }
+  const waiting = (G.offers ?? []).filter(o => o.from === p).map(o => fname(o.to));
+  if (waiting.length) h += `<p class="mut">${esc(t('ui.treaty.waiting', { list: listText(waiting) }))}</p>`;
+  if (G.offerDone) return h + `<p class="mut">${esc(t('ui.treaty.offered'))}</p></div>`;
+  const targets = treatyTargets(G, p);
+  if (targets.length) h += `<div class="btns">${targets.map(q => `<button data-a="offer" data-k="${q}">${esc(t('ui.treaty.offerTo', { who: fname(q) }))}</button>`).join('')}</div>`;
+  return h + '</div>';
+}
 /** the button to break the faction's alliance, at the start of its turn */
 function allianceHtml(p: Power): string {
   const a = allianceOf(G, p);
@@ -411,7 +433,7 @@ function renderPanel(p: Power) {
   if (G.winner) {
     const sc = individualScores(G);
     h = `<h2>${esc(t('ui.victory', { side: t('side.' + G.winner.side) }))}</h2><p>${esc(tm(G.winner.reason))}</p><h3>${esc(t('ui.individualWinner'))}</h3>
-      ${TURN_ORDER.filter(q => SIDE[q] === G.winner!.side).map(q => `<div class="row"><span>${esc(fname(q))}</span><b>${sc[q] >= 0 ? '+' : ''}${sc[q]}%</b></div>`).join('')}
+      ${TURN_ORDER.filter(q => q === G.winner!.side || SIDE[q] === G.winner!.side).map(q => `<div class="row"><span>${esc(fname(q))}</span><b>${sc[q] >= 0 ? '+' : ''}${sc[q]}%</b></div>`).join('')}
       <div class="btns"><button class="go" data-a="new">${esc(t('ui.newGame'))}</button></div>`;
   } else if (G.phase === 'research' || G.phase === 'purchase') {
     const capLost = G.owner[CAPITAL[p]] !== p;
@@ -430,6 +452,7 @@ function renderPanel(p: Power) {
       }).join('')}</div>`;
     }
     h += `<div class="btns"><button class="go" data-a="end">${esc(t('ui.buy.done'))}</button></div>`;
+    h += treatyHtml(p);
     h += envoyHtml(p);
     h += allianceHtml(p);
   } else if (G.phase === 'combatMove' || G.phase === 'nonCombatMove') {
@@ -532,6 +555,9 @@ $('panel').addEventListener('click', e => {
     case 'research': exec({ t: 'research', dice: ui.researchDice }); break;
     case 'edice': ui.envoyDice = Math.max(1, Math.min(Math.floor(G.ipc[p] / (SCN.diplomacy?.dieCost ?? 1)) || 1, ui.envoyDice + d)); render(); break;
     case 'envoy': exec({ t: 'envoy', minor: k, dice: ui.envoyDice }); break;
+    case 'offer': exec({ t: 'offerTreaty', to: k }); break;
+    case 'tans': { const [from, yes] = k.split('|'); exec({ t: 'answerTreaty', from, accept: yes === '1' }); break; }
+    case 'leaveLeague': if (confirm(t('ui.treaty.confirm', { cost: money(leaveCost(G, p)) }))) exec({ t: 'leaveLeague' }); break;
     case 'buy': exec({ t: 'buy', type: k as Buyable, count: d }); break;
     case 'cnt': {
       const t = k as UnitType, max = G.units.filter(u => u.at === ui.sel && u.owner === p && u.type === t && !u.onTransport && movable(u)).length;

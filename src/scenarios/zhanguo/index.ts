@@ -83,6 +83,8 @@ export const zhanguo: Scenario = {
       yiqu: { favour: 4, need: { qin: 0 } },
     },
   },
+  // 合縱連橫: leagues of up to three states, kept at least three rounds or left at half the treasury
+  treaties: { term: 3, maxMembers: 3 },
   map: mapData,
   // Chariots rule the plain and founder in rough ground, attacking or defending; cavalry suffer only in
   // mountains and marsh.
@@ -138,5 +140,5 @@ export const zhanguo: Scenario = {
   },
   pieces: PIECES,
   locales: { en: { ...en, ...places.en }, 'zh-Hant': { ...zhHant, ...places['zh-Hant'] } },
-  ruleSections: ['goal', 'turn', 'units', 'terrain', 'siege', 'minors', 'tech', 'controls'],
+  ruleSections: ['goal', 'turn', 'treaties', 'units', 'terrain', 'siege', 'minors', 'tech', 'controls'],
 };
